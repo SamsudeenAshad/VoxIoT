@@ -15,7 +15,7 @@ jobs:
     name: Validate Wire Protocol Schema
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Validate JSON schema syntax
         run: python3 -c "import json; json.load(open('protocol/schemas/events.schema.json'))"
 
@@ -26,7 +26,7 @@ jobs:
       run:
         working-directory: backend/gateway
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/gateway/go.mod
@@ -45,7 +45,7 @@ jobs:
       run:
         working-directory: backend/ai-engine
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
@@ -65,7 +65,7 @@ jobs:
       run:
         working-directory: edge/laptop-bridge
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
@@ -83,7 +83,7 @@ jobs:
       run:
         working-directory: firmware/esp32
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -104,7 +104,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -124,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [gateway-go, ai-engine-python, laptop-bridge-python, frontend-nextjs]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: docker/setup-buildx-action@v3
       - name: Validate docker-compose.yml
         run: docker compose -f docker-compose.yml config -q
