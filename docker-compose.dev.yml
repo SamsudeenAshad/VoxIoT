@@ -3,3 +3,9 @@ services:
     environment:
       LOG_LEVEL: debug
       CORS_ALLOWED_ORIGINS: "*"
+
+  ai-engine:
+    volumes:
+      - ./backend/ai-engine/app:/app/app:ro
+      - ./knowledge:/app/knowledge
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

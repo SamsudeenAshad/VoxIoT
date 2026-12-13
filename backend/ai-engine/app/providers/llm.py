@@ -8,18 +8,18 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
-from llama_index.core.base.llms.types import (
-    ChatMessage,
-    CompletionResponse,
-    CompletionResponseGen,
-    LLMMetadata,
-    MessageRole,
-)
-from llama_index.core.llms.callbacks import llm_completion_callback
-from llama_index.core.llms.custom import CustomLLM
-from llama_index.core.memory import ChatMemoryBuffer
 
 from app.config import Settings
+from app.providers.llamaindex_compat import (
+    LLAMAINDEX_AVAILABLE,
+    ChatMemoryBuffer,
+    ChatMessage,
+    CompletionResponse,
+    CustomLLM,
+    LLMMetadata,
+    MessageRole,
+    llm_completion_callback,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -290,7 +290,7 @@ class MockLLMProvider(LLMProvider):
             yield word + (" " if idx < len(words) - 1 else "")
 
 
-class VoxIoTLlamaIndexLLM(CustomLLM):
+class VoxIoTLlamaIndexLLM(CustomLLM):  # type: ignore[misc]
     """LlamaIndex CustomLLM adapter exposing VoxIoT's ENV-configured provider to LlamaIndex components."""
 
     provider_name: str = "mock"
@@ -299,22 +299,31 @@ class VoxIoTLlamaIndexLLM(CustomLLM):
     num_output: int = 1024
 
     @property
-    def metadata(self) -> LLMMetadata:
-        return LLMMetadata(
-            context_window=self.context_window,
-            num_output=self.num_output,
-            model_name=self.model_name,
-        )
+    def metadata(self) -> Any:
+        if LLAMAINDEX_AVAILABLE and LLMMetadata is not None:
+            return LLMMetadata(
+                context_window=self.context_window,
+                num_output=self.num_output,
+                model_name=self.model_name,
+            )
+        return {"model_name": self.model_name, "context_window": self.context_window}
 
     @llm_completion_callback()
-    def complete(self, prompt: str, formatted: bool = False, **kwargs: Any) -> CompletionResponse:
-        return CompletionResponse(text=f"[{self.provider_name}:{self.model_name}] {prompt[:160]}")
+    def complete(self, prompt: str, formatted: bool = False, **kwargs: Any) -> Any:
+        text = f"[{self.provider_name}:{self.model_name}] {prompt[:160]}"
+        if LLAMAINDEX_AVAILABLE and CompletionResponse is not None:
+            return CompletionResponse(text=text)
+        return text
 
     @llm_completion_callback()
     def stream_complete(
         self, prompt: str, formatted: bool = False, **kwargs: Any
-    ) -> CompletionResponseGen:
-        yield CompletionResponse(text=f"[{self.provider_name}:{self.model_name}] {prompt[:160]}")
+    ) -> Any:
+        text = f"[{self.provider_name}:{self.model_name}] {prompt[:160]}"
+        if LLAMAINDEX_AVAILABLE and CompletionResponse is not None:
+            yield CompletionResponse(text=text)
+        else:
+            yield text
 
 
 class SessionMemoryManager:

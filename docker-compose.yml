@@ -44,9 +44,56 @@ services:
     networks:
       - voxiot-net
 
+  ai-engine:
+    build:
+      context: ./backend/ai-engine
+      dockerfile: Dockerfile
+    container_name: voxiot-ai-engine
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      AI_ENGINE_HOST: 0.0.0.0
+      AI_ENGINE_PORT: 8000
+      GATEWAY_WS_URL: ws://gateway:8080/ws/ai
+      STT_PROVIDER: ${STT_PROVIDER:-deepgram}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-nova-3}
+      STT_LANGUAGE: ${STT_LANGUAGE:-en}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.6}
+      TTS_PROVIDER: ${TTS_PROVIDER:-elevenlabs}
+      TTS_API_KEY: ${TTS_API_KEY:-}
+      TTS_VOICE_ID: ${TTS_VOICE_ID:-JBFqnCBsd6RMkjVDRZzb}
+      TTS_MODEL: ${TTS_MODEL:-eleven_flash_v2_5}
+      TTS_SAMPLE_RATE: ${TTS_SAMPLE_RATE:-16000}
+      OKF_KNOWLEDGE_DIR: /app/knowledge
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://voxiot:voxiot_dev_password@postgres:5432/voxiot}
+      LOCAL_STATE_DB: /app/data/voxiot_state.sqlite3
+    ports:
+      - "${AI_ENGINE_PORT:-8000}:8000"
+    volumes:
+      - ./knowledge:/app/knowledge
+      - voxiot_ai_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - voxiot-net
+
 networks:
   voxiot-net:
     driver: bridge
 
 volumes:
   voxiot_pgdata:
+  voxiot_ai_data:
