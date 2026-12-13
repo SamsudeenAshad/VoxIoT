@@ -1,0 +1,31 @@
+[project]
+name = "voxiot-laptop-bridge"
+version = "0.1.0"
+description = "Native host Laptop Microphone/Speaker VAD audio bridge and ESP32 USB Serial telemetry daemon"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "websockets>=13.1",
+    "sounddevice>=0.5.0",
+    "pyserial>=3.5",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.8.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
