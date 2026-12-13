@@ -53,6 +53,8 @@ jobs:
         run: uv sync --python 3.12 --extra dev --extra rag
       - name: Lint with ruff
         run: uv run ruff check app tests
+      - name: Validate OKF Knowledge Bundle
+        run: uv run python -m app.knowledge.okf --validate ../../knowledge
       - name: Run pytest suite
         run: uv run pytest -v
 
