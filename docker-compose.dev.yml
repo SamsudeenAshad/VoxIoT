@@ -1,0 +1,5 @@
+services:
+  gateway:
+    environment:
+      LOG_LEVEL: debug
+      CORS_ALLOWED_ORIGINS: "*"
