@@ -56,7 +56,7 @@ jobs:
       - name: Validate OKF Knowledge Bundle
         run: uv run python -m app.knowledge.okf --validate ../../knowledge
       - name: Run pytest suite
-        run: uv run pytest -v
+        run: uv run python -m pytest -v
 
   laptop-bridge-python:
     name: Laptop Bridge & ESP32 Serial Daemon (Ruff & Pytest)
@@ -74,7 +74,7 @@ jobs:
       - name: Lint with ruff
         run: uv run ruff check voxiot_bridge tests
       - name: Run pytest suite
-        run: uv run pytest -v
+        run: uv run python -m pytest -v
 
   esp32-firmware-pio:
     name: ESP32 Firmware (PlatformIO Build)
