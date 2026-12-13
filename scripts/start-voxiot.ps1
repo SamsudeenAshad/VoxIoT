@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Starts the VoxIoT Docker stack (Postgres/pgvector, Go Gateway, LlamaIndex AI Engine, Next.js Dashboard)
     and attaches the native Windows Laptop Audio & ESP32 USB Serial Bridge.
