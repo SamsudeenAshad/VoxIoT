@@ -1,0 +1,52 @@
+name: voxiot
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: voxiot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-voxiot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voxiot_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-voxiot}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - voxiot_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-voxiot} -d ${POSTGRES_DB:-voxiot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - voxiot-net
+
+  gateway:
+    build:
+      context: ./backend/gateway
+      dockerfile: Dockerfile
+    container_name: voxiot-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_PORT: 8080
+      AI_ENGINE_URL: ${AI_ENGINE_URL:-http://ai-engine:8000}
+      AUDIO_ROUTE_MODE: ${AUDIO_ROUTE_MODE:-laptop_bridge}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - voxiot-net
+
+networks:
+  voxiot-net:
+    driver: bridge
+
+volumes:
+  voxiot_pgdata:

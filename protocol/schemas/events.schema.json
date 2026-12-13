@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SamsudeenAshad/VoxIoT/protocol/schemas/events.schema.json",
+  "title": "VoxIoT Control Envelope",
+  "type": "object",
+  "required": ["type", "ts", "payload"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "device.hello",
+        "device.heartbeat",
+        "device.command",
+        "module.toggle",
+        "audio.route.set",
+        "speech.start",
+        "speech.end",
+        "barge_in",
+        "manual.prompt",
+        "pipeline.state",
+        "transcript.partial",
+        "transcript.final",
+        "assistant.text.delta",
+        "assistant.text.final",
+        "knowledge.citation",
+        "audio.stream.start",
+        "audio.stream.end",
+        "audio.flush",
+        "state.snapshot"
+      ]
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "turn_id": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "moduleStatus": {
+      "type": "object",
+      "required": ["id", "name", "kind", "attached", "enabled", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": ["microphone", "speaker", "led", "wifi", "serial", "ai", "database", "sensor"]
+        },
+        "attached": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["online", "offline", "not_attached", "disabled", "error"]
+        },
+        "details": { "type": "object" }
+      }
+    },
+    "pipelineStage": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "listening",
+        "transcribing",
+        "retrieving",
+        "thinking",
+        "synthesizing",
+        "speaking",
+        "error"
+      ]
+    },
+    "audioRouteMode": {
+      "type": "string",
+      "enum": ["laptop_bridge", "esp32_i2s"]
+    }
+  }
+}
