@@ -116,7 +116,11 @@ class LaptopAudioBridge:
             try:
                 logger.info("Connecting Laptop Audio Bridge to %s", self.ws_url)
                 async with websockets.connect(
-                    self.ws_url, ping_interval=20, ping_timeout=20, max_size=2 * 1024 * 1024
+                    self.ws_url,
+                    ping_interval=20,
+                    ping_timeout=20,
+                    max_size=2 * 1024 * 1024,
+                    proxy=None,
                 ) as ws:
                     backoff = 1.0
                     await self._send_hello(ws)

@@ -93,6 +93,7 @@ class GatewayBridgeClient:
                     ping_interval=20,
                     ping_timeout=20,
                     max_size=4 * 1024 * 1024,
+                    proxy=None,
                 ) as ws:
                     self._connected = True
                     backoff = 1.0

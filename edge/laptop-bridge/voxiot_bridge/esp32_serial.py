@@ -81,7 +81,9 @@ class ESP32SerialBridge:
         logger.info("Opening ESP32 serial port %s @ %d baud", port, self.baudrate)
         ser = serial.Serial(port=port, baudrate=self.baudrate, timeout=0.1)
         try:
-            async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
+            async with websockets.connect(
+                self.ws_url, ping_interval=20, ping_timeout=20, proxy=None
+            ) as ws:
                 await ws.send(
                     make_envelope(
                         "device.hello",
