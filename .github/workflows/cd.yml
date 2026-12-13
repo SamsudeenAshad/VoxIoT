@@ -74,3 +74,25 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  release-esp32-firmware:
+    name: Build & Attach ESP32 Firmware Binary
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO & compile firmware
+        working-directory: firmware/esp32
+        run: |
+          pip install -U platformio
+          pio run -e esp32dev
+      - name: Upload ESP32 firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: voxiot-esp32-firmware
+          path: firmware/esp32/.pio/build/esp32dev/firmware.bin
