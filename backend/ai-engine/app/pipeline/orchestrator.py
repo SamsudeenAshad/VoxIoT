@@ -263,9 +263,11 @@ class VoicePipelineOrchestrator:
             full_chunks: list[str] = []
             sentence_buf = SentenceStreamBuffer()
 
+            tts_failed = False
+
             async def speak_sentence(sentence: str) -> None:
-                nonlocal audio_bytes_sent, first_audio_at, stream_started
-                if not speak or on_audio is None or not sentence.strip():
+                nonlocal audio_bytes_sent, first_audio_at, stream_started, tts_failed
+                if tts_failed or not speak or on_audio is None or not sentence.strip():
                     return
                 if not stream_started:
                     stream_started = True
@@ -283,14 +285,20 @@ class VoicePipelineOrchestrator:
                         turn_id,
                         {"sample_rate": self.settings.tts_sample_rate, "channels": 1},
                     )
-                async for pcm_chunk in self.tts.synthesize_stream(sentence):
-                    if not pcm_chunk:
-                        continue
-                    if first_audio_at is None:
-                        first_audio_at = time.perf_counter()
-                        latency["tts_ttfa_ms"] = int((first_audio_at - t_llm) * 1000)
-                    audio_bytes_sent += len(pcm_chunk)
-                    await on_audio(pcm_chunk)
+                try:
+                    async for pcm_chunk in self.tts.synthesize_stream(sentence):
+                        if not pcm_chunk:
+                            continue
+                        if first_audio_at is None:
+                            first_audio_at = time.perf_counter()
+                            latency["tts_ttfa_ms"] = int((first_audio_at - t_llm) * 1000)
+                        audio_bytes_sent += len(pcm_chunk)
+                        await on_audio(pcm_chunk)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as tts_exc:
+                    tts_failed = True
+                    logger.warning("TTS synthesis failed (%s); continuing text-only reply", tts_exc)
 
             async for delta in self.llm.stream_chat(
                 messages, temperature=self.settings.llm_temperature

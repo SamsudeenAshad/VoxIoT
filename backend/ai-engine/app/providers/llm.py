@@ -78,9 +78,29 @@ class LLMProvider(ABC):
 class GeminiLLMProvider(LLMProvider):
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
-        self._api_key = api_key
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "gemini-2.5-flash",
+        base_url: str = "",
+    ) -> None:
+        self._api_key = api_key.strip()
         self.model = model
+        self._base_url = base_url.strip().rstrip("/")
+
+    def build_stream_url(self) -> str:
+        if self._base_url:
+            return f"{self._base_url}/models/{self.model}:streamGenerateContent?alt=sse"
+        # Google Cloud Vertex AI Express Mode API keys use the AQ. prefix
+        if self._api_key.startswith("AQ."):
+            return (
+                f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
+                f"{self.model}:streamGenerateContent?alt=sse"
+            )
+        return (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{self.model}:streamGenerateContent?alt=sse"
+        )
 
     async def stream_chat(
         self,
@@ -106,15 +126,20 @@ class GeminiLLMProvider(LLMProvider):
         if system_parts:
             body["systemInstruction"] = {"parts": system_parts}
 
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:streamGenerateContent?alt=sse&key={self._api_key}"
-        )
+        url = self.build_stream_url()
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self._api_key,
+        }
         async with (
             httpx.AsyncClient(timeout=60.0) as client,
-            client.stream("POST", url, json=body) as resp,
+            client.stream("POST", url, headers=headers, json=body) as resp,
         ):
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                err_body = (await resp.aread()).decode("utf-8", errors="ignore")[:400]
+                raise RuntimeError(
+                    f"Gemini API error HTTP {resp.status_code} ({self.model}): {err_body}"
+                )
             async for line in resp.aiter_lines():
                 if not line.startswith("data:"):
                     continue
@@ -363,6 +388,7 @@ def create_llm_provider(settings: Settings) -> LLMProvider:
         return GeminiLLMProvider(
             api_key=settings.llm_api_key,
             model=settings.llm_model or "gemini-2.5-flash",
+            base_url=settings.llm_base_url,
         )
     if effective == "openai":
         return OpenAICompatibleLLMProvider(
