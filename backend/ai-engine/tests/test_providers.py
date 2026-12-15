@@ -6,6 +6,7 @@ import pytest
 
 from app.config import Settings
 from app.providers.llm import (
+    GeminiLLMProvider,
     MockLLMProvider,
     SentenceStreamBuffer,
     SessionMemoryManager,
@@ -67,3 +68,17 @@ async def test_mock_stt_llm_tts_flow() -> None:
         audio.extend(chunk)
     assert len(audio) > 0
     assert len(audio) % 2 == 0
+
+
+def test_gemini_endpoint_routing_vertex_express_vs_ai_studio() -> None:
+    vertex = GeminiLLMProvider(api_key="AQ.testkey123", model="gemini-2.5-flash")
+    assert vertex.build_stream_url().startswith(
+        "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:streamGenerateContent"
+    )
+    assert "key=" not in vertex.build_stream_url()
+
+    studio = GeminiLLMProvider(api_key="AIzaTestKey123", model="gemini-2.5-flash")
+    assert studio.build_stream_url().startswith(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent"
+    )
+    assert "key=" not in studio.build_stream_url()
