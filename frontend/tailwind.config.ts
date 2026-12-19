@@ -5,12 +5,38 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        surface: {
-          950: "#090d16",
-          900: "#0f1623",
-          800: "#172033",
-          700: "#22304a",
+        chassis: {
+          950: "#0b0b0c",
+          900: "#111113",
+          850: "#161619",
+          800: "#1c1c20",
+          700: "#27272d",
+          600: "#36363f",
         },
+        signal: {
+          DEFAULT: "#f97316",
+          dim: "#c2530d",
+          soft: "rgba(249, 115, 22, 0.12)",
+        },
+      },
+      fontFamily: {
+        sans: [
+          "Segoe UI Variable Display",
+          "Segoe UI Variable",
+          "Inter",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "sans-serif",
+        ],
+        mono: [
+          "Cascadia Mono",
+          "JetBrains Mono",
+          "SFMono-Regular",
+          "Consolas",
+          "ui-monospace",
+          "monospace",
+        ],
       },
     },
   },

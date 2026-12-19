@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoxIoT — Personal Voice Assistant Mission Control",
-  description:
-    "Low-Latency Full-Duplex Edge-to-Cloud Personal Voice Assistant Dashboard for ESP32 & Laptop Bridge",
+  title: "VoxIoT Console",
+  description: "Edge-to-Cloud Personal Voice Assistant Console for ESP32 & Host Audio Bridge",
 };
 
 export default function RootLayout({
@@ -14,7 +13,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-surface-950 text-slate-100 antialiased">
+      <body className="min-h-screen bg-chassis-950 font-sans text-zinc-200 selection:bg-signal/25 selection:text-zinc-50">
         {children}
       </body>
     </html>
