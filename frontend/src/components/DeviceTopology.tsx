@@ -2,255 +2,479 @@
 
 import { useState } from "react";
 import {
+  ChevronRight,
   Cpu,
   Database,
   Laptop,
   Lightbulb,
   Mic,
-  Power,
   Radio,
   RotateCw,
   Server,
   Speaker,
   Wifi,
 } from "lucide-react";
-import type { DeviceInfo, ModuleInfo } from "@/lib/types";
+import type { AudioRouteMode, DeviceInfo, ModuleInfo } from "@/lib/types";
 
 interface DeviceTopologyProps {
   devices: DeviceInfo[];
-  audioRouteMode: string;
+  audioRouteMode: AudioRouteMode;
+  compact?: boolean;
   onToggleModule: (deviceId: string, moduleId: string, enabled: boolean) => Promise<void>;
   onDeviceCommand: (deviceId: string, command: string, args?: Record<string, unknown>) => Promise<void>;
+  onSetAudioRoute?: (mode: AudioRouteMode) => Promise<void>;
 }
 
-function statusPillClass(status: string): string {
+function ledClass(status: string): string {
   switch (status) {
     case "online":
-      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300";
+      return "bg-emerald-500";
     case "disabled":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-300";
-    case "not_attached":
-      return "border-slate-700 bg-slate-800/80 text-slate-400";
+      return "bg-amber-500";
     case "error":
-      return "border-rose-500/40 bg-rose-500/15 text-rose-300";
+      return "bg-red-500";
     default:
-      return "border-slate-700 bg-slate-900 text-slate-400";
+      return "bg-zinc-600";
   }
 }
 
-function DeviceIcon({ kind }: { kind: string }) {
-  if (kind === "esp32") return <Cpu className="h-5 w-5 text-cyan-400" />;
-  if (kind === "laptop_bridge") return <Laptop className="h-5 w-5 text-indigo-400" />;
-  return <Server className="h-5 w-5 text-emerald-400" />;
+function statusLabel(status: string): string {
+  switch (status) {
+    case "not_attached":
+      return "UNPLUGGED";
+    default:
+      return status.toUpperCase();
+  }
 }
 
-function ModuleIcon({ kind }: { kind: string }) {
+function DeviceGlyph({ kind }: { kind: string }) {
+  if (kind === "esp32") return <Cpu className="h-4 w-4 text-zinc-300" />;
+  if (kind === "laptop_bridge") return <Laptop className="h-4 w-4 text-zinc-300" />;
+  return <Server className="h-4 w-4 text-zinc-300" />;
+}
+
+function ModuleGlyph({ kind }: { kind: string }) {
   switch (kind) {
     case "microphone":
-      return <Mic className="h-4 w-4 text-cyan-300" />;
+      return <Mic className="h-3.5 w-3.5 text-zinc-400" />;
     case "speaker":
-      return <Speaker className="h-4 w-4 text-indigo-300" />;
+      return <Speaker className="h-3.5 w-3.5 text-zinc-400" />;
     case "led":
-      return <Lightbulb className="h-4 w-4 text-amber-300" />;
+      return <Lightbulb className="h-3.5 w-3.5 text-zinc-400" />;
     case "database":
-      return <Database className="h-4 w-4 text-emerald-300" />;
+      return <Database className="h-3.5 w-3.5 text-zinc-400" />;
     default:
-      return <Radio className="h-4 w-4 text-slate-300" />;
+      return <Radio className="h-3.5 w-3.5 text-zinc-400" />;
   }
 }
+
+function SwitchControl({
+  checked,
+  onClick,
+}: {
+  checked: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onClick}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+        checked
+          ? "border-signal bg-signal"
+          : "border-chassis-600 bg-chassis-950"
+      }`}
+    >
+      <span
+        className={`h-3.5 w-3.5 transform rounded-full transition ${
+          checked
+            ? "translate-x-4 bg-zinc-950"
+            : "translate-x-0.5 bg-zinc-500"
+        }`}
+      />
+    </button>
+  );
+}
+
+const ESP32_PINS = [
+  { group: "INMP441 I2S Mic", pin: "SCK", gpio: "GPIO 14" },
+  { group: "INMP441 I2S Mic", pin: "WS", gpio: "GPIO 15" },
+  { group: "INMP441 I2S Mic", pin: "SD", gpio: "GPIO 32" },
+  { group: "MAX98357A Amp", pin: "BCLK", gpio: "GPIO 26" },
+  { group: "MAX98357A Amp", pin: "LRC", gpio: "GPIO 25" },
+  { group: "MAX98357A Amp", pin: "DOUT", gpio: "GPIO 22" },
+  { group: "Status Indicator", pin: "LED", gpio: "GPIO 2" },
+];
 
 export function DeviceTopology({
   devices,
   audioRouteMode,
+  compact = false,
   onToggleModule,
   onDeviceCommand,
+  onSetAudioRoute,
 }: DeviceTopologyProps) {
   const [selectedId, setSelectedId] = useState<string>("esp32-main");
-
   const activeDevice =
     devices.find((d) => d.id === selectedId) || devices[0] || null;
 
-  return (
-    <section className="rounded-2xl border border-slate-800 bg-surface-900/90 p-5 shadow-xl">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
-            Devices & Hardware Modules
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            Click any node to inspect Online/Offline status, attached peripherals, and toggles.
-          </p>
+  if (compact) {
+    return (
+      <div className="flex h-full flex-col border-t border-chassis-700 bg-chassis-900 lg:border-l lg:border-t-0">
+        <div className="flex items-center justify-between border-b border-chassis-700 px-4 py-2.5">
+          <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-400">
+            Hardware Patchbay
+          </span>
+          <span className="font-mono text-[10px] text-zinc-500">
+            {devices.filter((d) => d.status === "online").length}/{devices.length} ONLINE
+          </span>
         </div>
+
+        {/* Compact Node List */}
+        <div className="divide-y divide-chassis-700 border-b border-chassis-700">
+          {devices.map((dev) => {
+            const selected = activeDevice?.id === dev.id;
+            const isActiveBus =
+              (audioRouteMode === "laptop_bridge" && dev.kind === "laptop_bridge") ||
+              (audioRouteMode === "esp32_i2s" && dev.kind === "esp32");
+            return (
+              <button
+                key={dev.id}
+                type="button"
+                onClick={() => setSelectedId(dev.id)}
+                className={`flex w-full items-center justify-between px-4 py-3 text-left transition ${
+                  selected ? "bg-chassis-800" : "hover:bg-chassis-850"
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className={`h-2 w-2 rounded-full ${ledClass(dev.status)}`} />
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-medium text-zinc-100">
+                      <span>{dev.name}</span>
+                      {isActiveBus && (
+                        <span className="rounded bg-signal/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-signal">
+                          BUS
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
+                      {dev.id} · {dev.modules.length} modules
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight
+                  className={`h-3.5 w-3.5 transition ${
+                    selected ? "text-signal" : "text-zinc-600"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Node Inline Inspector */}
+        {activeDevice && (
+          <div className="flex-1 overflow-y-auto p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                  Selected Node
+                </div>
+                <div className="mt-0.5 text-xs font-semibold text-zinc-100">
+                  {activeDevice.name}
+                </div>
+              </div>
+              <span className="font-mono text-[10px] uppercase text-zinc-400">
+                {activeDevice.transport || "internal"}
+              </span>
+            </div>
+
+            {activeDevice.kind === "esp32" && (
+              <div className="mb-3 grid grid-cols-4 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void onDeviceCommand(activeDevice.id, "ping")}
+                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-300 hover:border-chassis-600 hover:text-zinc-100"
+                >
+                  PING
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: true })}
+                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-signal hover:border-signal/60"
+                >
+                  LED ON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: false })}
+                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-200"
+                >
+                  LED OFF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void onDeviceCommand(activeDevice.id, "reboot")}
+                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-red-400 hover:border-red-500/60"
+                >
+                  REBOOT
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              {activeDevice.modules.map((mod: ModuleInfo) => (
+                <div
+                  key={mod.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-chassis-700 bg-chassis-950 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ledClass(mod.status)}`} />
+                      <span className="truncate text-xs font-medium text-zinc-200">
+                        {mod.name}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-zinc-500">
+                      <span>{statusLabel(mod.status)}</span>
+                      <span>·</span>
+                      <span>{mod.attached ? "attached" : "not attached"}</span>
+                    </div>
+                  </div>
+                  <SwitchControl
+                    checked={mod.enabled}
+                    onClick={() => void onToggleModule(activeDevice.id, mod.id, !mod.enabled)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Full Hardware Bench View
+  return (
+    <div className="flex h-full flex-col overflow-y-auto bg-chassis-950 p-5 lg:p-6">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-chassis-700 pb-4">
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+            Hardware Bench
+          </div>
+          <h1 className="mt-1 text-lg font-semibold tracking-tight text-zinc-100">
+            Nodes, Peripherals & Audio Routing
+          </h1>
+        </div>
+
+        {onSetAudioRoute && (
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] uppercase text-zinc-500">Active Audio Bus</span>
+            <div className="inline-flex rounded border border-chassis-700 bg-chassis-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => void onSetAudioRoute("laptop_bridge")}
+                className={`rounded-sm px-3 py-1 font-mono text-[11px] font-medium ${
+                  audioRouteMode === "laptop_bridge"
+                    ? "bg-signal text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                Host Mic / Speaker
+              </button>
+              <button
+                type="button"
+                onClick={() => void onSetAudioRoute("esp32_i2s")}
+                className={`rounded-sm px-3 py-1 font-mono text-[11px] font-medium ${
+                  audioRouteMode === "esp32_i2s"
+                    ? "bg-signal text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                ESP32 I2S
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Clickable Device Cards */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* Node Selector Strip */}
+      <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-3">
         {devices.map((dev) => {
-          const isSelected = activeDevice?.id === dev.id;
-          const isActiveAudio =
-            (audioRouteMode === "laptop_bridge" && dev.kind === "laptop_bridge") ||
-            (audioRouteMode === "esp32_i2s" && dev.kind === "esp32");
+          const selected = activeDevice?.id === dev.id;
           return (
             <button
               key={dev.id}
               type="button"
               onClick={() => setSelectedId(dev.id)}
-              className={`group rounded-xl border p-4 text-left transition ${
-                isSelected
-                  ? "border-cyan-400/70 bg-surface-800 ring-1 ring-cyan-400/40"
-                  : "border-slate-800 bg-surface-950/70 hover:border-slate-700 hover:bg-surface-800/60"
+              className={`rounded-lg border p-4 text-left transition ${
+                selected
+                  ? "border-signal/70 bg-chassis-900"
+                  : "border-chassis-700 bg-chassis-900/50 hover:border-chassis-600"
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="rounded-lg border border-slate-700/80 bg-surface-900 p-2">
-                    <DeviceIcon kind={dev.kind} />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold text-slate-100">{dev.name}</div>
-                    <div className="font-mono text-[11px] text-slate-500">{dev.id}</div>
-                  </div>
+                  <DeviceGlyph kind={dev.kind} />
+                  <span className="text-sm font-medium text-zinc-100">{dev.name}</span>
                 </div>
-                <span
-                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${statusPillClass(dev.status)}`}
-                >
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-zinc-400">
+                  <span className={`h-2 w-2 rounded-full ${ledClass(dev.status)}`} />
                   {dev.status}
                 </span>
               </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {isActiveAudio && (
-                  <span className="rounded-md border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-cyan-300">
-                    Active Voice Route
-                  </span>
-                )}
-                {dev.modules.map((m) => (
-                  <span
-                    key={m.id}
-                    className={`rounded-md border px-2 py-0.5 text-[10px] ${statusPillClass(m.status)}`}
-                  >
-                    {m.id}: {m.status.replace("_", " ")}
-                  </span>
-                ))}
+              <div className="mt-3 flex items-center justify-between font-mono text-[11px] text-zinc-500">
+                <span>{dev.id}</span>
+                <span>{dev.transport || "internal"}</span>
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Selected Node Inspector */}
-      {activeDevice && (
-        <div className="mt-4 rounded-xl border border-slate-800 bg-surface-950/90 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2.5">
-              <DeviceIcon kind={activeDevice.kind} />
+      {/* Two-Column Inspector + ESP32 Schematic Pinout */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {activeDevice && (
+          <div className="rounded-lg border border-chassis-700 bg-chassis-900 p-5 xl:col-span-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-chassis-700 pb-4">
               <div>
-                <h3 className="text-sm font-semibold text-slate-100">
-                  {activeDevice.name} — Module Inspector
-                </h3>
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                  <span>Transport: {activeDevice.transport || "unknown"}</span>
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${ledClass(activeDevice.status)}`} />
+                  <h2 className="text-sm font-semibold text-zinc-100">{activeDevice.name}</h2>
                   {activeDevice.firmware_version && (
-                    <span>FW: v{activeDevice.firmware_version}</span>
-                  )}
-                  {activeDevice.last_seen && (
-                    <span>
-                      Last Seen: {new Date(activeDevice.last_seen).toLocaleTimeString()}
+                    <span className="rounded bg-chassis-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                      v{activeDevice.firmware_version}
                     </span>
                   )}
                 </div>
+                <div className="mt-1 font-mono text-[11px] text-zinc-500">
+                  ID: {activeDevice.id}
+                  {activeDevice.last_seen &&
+                    ` · Last heartbeat: ${new Date(activeDevice.last_seen).toLocaleTimeString()}`}
+                </div>
               </div>
+
+              {activeDevice.kind === "esp32" && (
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "ping")}
+                    className="inline-flex items-center gap-1.5 rounded border border-chassis-600 bg-chassis-800 px-2.5 py-1 font-mono text-[11px] text-zinc-200 hover:bg-chassis-700"
+                  >
+                    <Wifi className="h-3 w-3" /> PING
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: true })}
+                    className="inline-flex items-center gap-1.5 rounded border border-signal/50 bg-signal/10 px-2.5 py-1 font-mono text-[11px] text-signal hover:bg-signal/20"
+                  >
+                    <Lightbulb className="h-3 w-3" /> LED ON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: false })}
+                    className="rounded border border-chassis-600 bg-chassis-800 px-2.5 py-1 font-mono text-[11px] text-zinc-400 hover:text-zinc-200"
+                  >
+                    LED OFF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "reboot")}
+                    className="inline-flex items-center gap-1.5 rounded border border-red-500/40 bg-red-500/10 px-2.5 py-1 font-mono text-[11px] text-red-300 hover:bg-red-500/20"
+                  >
+                    <RotateCw className="h-3 w-3" /> REBOOT
+                  </button>
+                </div>
+              )}
             </div>
 
-            {activeDevice.kind === "esp32" && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "ping")}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {activeDevice.modules.map((mod) => (
+                <div
+                  key={mod.id}
+                  className="flex items-center justify-between gap-3 rounded-md border border-chassis-700 bg-chassis-950 p-3.5"
                 >
-                  <Wifi className="h-3.5 w-3.5" /> Ping
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void onDeviceCommand(activeDevice.id, "set_led", { on: true })
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-500/20"
-                >
-                  <Lightbulb className="h-3.5 w-3.5" /> LED On
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void onDeviceCommand(activeDevice.id, "set_led", { on: false })
-                  }
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-surface-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700"
-                >
-                  LED Off
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "reboot")}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/20"
-                >
-                  <RotateCw className="h-3.5 w-3.5" /> Reboot
-                </button>
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 rounded bg-chassis-900 p-1.5">
+                      <ModuleGlyph kind={mod.kind} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-zinc-100">{mod.name}</div>
+                      <div className="mt-1 flex items-center gap-2 font-mono text-[10px]">
+                        <span className={`h-1.5 w-1.5 rounded-full ${ledClass(mod.status)}`} />
+                        <span className="text-zinc-400">{statusLabel(mod.status)}</span>
+                        <span className="text-zinc-600">·</span>
+                        <span className="text-zinc-500">
+                          {mod.attached ? "Hardware detected" : "Not wired yet"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <SwitchControl
+                    checked={mod.enabled}
+                    onClick={() => void onToggleModule(activeDevice.id, mod.id, !mod.enabled)}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {activeDevice.metrics && Object.keys(activeDevice.metrics).length > 0 && (
+              <div className="mt-4 border-t border-chassis-700 pt-4">
+                <div className="mb-2 font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                  Live Telemetry
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {Object.entries(activeDevice.metrics).map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="rounded border border-chassis-700 bg-chassis-950 px-3 py-2 font-mono"
+                    >
+                      <div className="text-[10px] text-zinc-500">{k}</div>
+                      <div className="mt-0.5 truncate text-xs font-medium text-zinc-200 tabular">
+                        {String(v)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
+        )}
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {activeDevice.modules.map((mod: ModuleInfo) => (
+        {/* ESP32 Wiring & Pinout Quick Reference */}
+        <div className="bench-grid rounded-lg border border-chassis-700 bg-chassis-900 p-5 xl:col-span-4">
+          <div className="mb-3 flex items-center justify-between border-b border-chassis-700 pb-3">
+            <div>
+              <div className="font-mono text-[10px] uppercase tracking-widest text-signal">
+                Pinout Spec
+              </div>
+              <h3 className="mt-0.5 text-sm font-semibold text-zinc-100">
+                ESP32 DevKit (CP2102)
+              </h3>
+            </div>
+            <span className="font-mono text-[10px] text-zinc-500">I2S 16-BIT</span>
+          </div>
+
+          <div className="divide-y divide-chassis-700/80 font-mono text-xs">
+            {ESP32_PINS.map((row) => (
               <div
-                key={mod.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-surface-900/70 px-3.5 py-3"
+                key={`${row.group}-${row.pin}`}
+                className="flex items-center justify-between py-2"
               >
-                <div className="flex items-center gap-3">
-                  <ModuleIcon kind={mod.kind} />
-                  <div>
-                    <div className="text-xs font-semibold text-slate-100">{mod.name}</div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-400">
-                      <span
-                        className={`rounded border px-1.5 py-0.2 text-[10px] font-medium uppercase ${statusPillClass(mod.status)}`}
-                      >
-                        {mod.status.replace("_", " ")}
-                      </span>
-                      <span>{mod.attached ? "Hardware Attached" : "Not Attached Yet"}</span>
-                    </div>
-                  </div>
+                <div>
+                  <div className="text-zinc-200">{row.pin}</div>
+                  <div className="text-[10px] text-zinc-500">{row.group}</div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => void onToggleModule(activeDevice.id, mod.id, !mod.enabled)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                    mod.enabled
-                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
-                      : "border-slate-700 bg-slate-800 text-slate-400 hover:bg-slate-700"
-                  }`}
-                >
-                  <Power className="h-3.5 w-3.5" />
-                  {mod.enabled ? "Enabled" : "Disabled"}
-                </button>
+                <span className="rounded border border-chassis-600 bg-chassis-950 px-2 py-0.5 text-[11px] text-zinc-300">
+                  {row.gpio}
+                </span>
               </div>
             ))}
           </div>
-
-          {activeDevice.metrics && Object.keys(activeDevice.metrics).length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-800/80 pt-3">
-              {Object.entries(activeDevice.metrics).map(([k, v]) => (
-                <span
-                  key={k}
-                  className="rounded-md border border-slate-800 bg-surface-900 px-2 py-0.5 font-mono text-[11px] text-slate-400"
-                >
-                  {k}: <strong className="text-slate-200">{String(v)}</strong>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
-      )}
-    </section>
+      </div>
+    </div>
   );
 }

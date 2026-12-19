@@ -1,25 +1,17 @@
 "use client";
 
-import {
-  Activity,
-  Brain,
-  Database,
-  Ear,
-  FileAudio,
-  OctagonX,
-  Volume2,
-} from "lucide-react";
+import { Square } from "lucide-react";
 import type { PipelineStage, PipelineStatus } from "@/lib/types";
 
-const STAGES: { id: PipelineStage; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "listening", label: "Listening (VAD)", icon: Ear },
-  { id: "transcribing", label: "STT", icon: FileAudio },
-  { id: "retrieving", label: "OKF / RAG", icon: Database },
-  { id: "thinking", label: "LLM", icon: Brain },
-  { id: "speaking", label: "Speaking (TTS)", icon: Volume2 },
+const TRACK: { id: PipelineStage; code: string }[] = [
+  { id: "listening", code: "VAD" },
+  { id: "transcribing", code: "STT" },
+  { id: "retrieving", code: "OKF" },
+  { id: "thinking", code: "LLM" },
+  { id: "speaking", code: "TTS" },
 ];
 
-function stageRank(stage: PipelineStage): number {
+function stageIndex(stage: PipelineStage): number {
   switch (stage) {
     case "listening":
       return 0;
@@ -43,85 +35,92 @@ interface PipelineBarProps {
 }
 
 export function PipelineBar({ pipeline, onInterrupt }: PipelineBarProps) {
-  const activeRank = stageRank(pipeline.stage);
-  const isBusy = pipeline.stage !== "idle" && pipeline.stage !== "error";
+  const activeIdx = stageIndex(pipeline.stage);
+  const isError = pipeline.stage === "error";
+  const isBusy = activeIdx >= 0;
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-surface-900/90 p-5 shadow-xl">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+    <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-chassis-700 bg-chassis-900/95 px-4 py-2 lg:px-6">
+      {/* Segmented Hardware Signal Track */}
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-1 rounded border border-chassis-700 bg-chassis-950 p-1">
+          {TRACK.map((step, idx) => {
+            const active = activeIdx === idx;
+            const passed = activeIdx > idx;
+            return (
+              <div
+                key={step.id}
+                className={`flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] font-medium tracking-wider transition ${
+                  active
+                    ? "bg-signal text-zinc-950"
+                    : passed
+                      ? "bg-chassis-800 text-zinc-200"
+                      : "text-zinc-500"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    active
+                      ? "bg-zinc-950"
+                      : passed
+                        ? "bg-emerald-500"
+                        : "bg-zinc-700"
+                  }`}
+                />
+                {step.code}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Status Readout */}
+        <div className="hidden items-center gap-2 text-xs xl:flex">
           <span
-            className={`inline-flex h-2.5 w-2.5 rounded-full ${
-              pipeline.stage === "error"
-                ? "bg-rose-500"
+            className={`h-1.5 w-1.5 rounded-full ${
+              isError
+                ? "bg-red-500"
                 : isBusy
-                  ? "animate-pulse bg-emerald-400"
-                  : "bg-slate-500"
+                  ? "animate-pulse bg-signal"
+                  : "bg-zinc-600"
             }`}
           />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
-            Voice Pipeline Progress
-          </h2>
-          <span className="rounded-full border border-slate-700 bg-surface-800 px-2.5 py-0.5 text-xs font-medium text-cyan-300">
-            {pipeline.stage.toUpperCase()}
+          <span
+            className={`max-w-sm truncate font-mono text-[11px] ${
+              isError ? "text-red-400" : "text-zinc-400"
+            }`}
+            title={pipeline.detail || pipeline.stage}
+          >
+            {pipeline.detail || pipeline.stage.toUpperCase()}
           </span>
         </div>
-
-        <div className="flex items-center gap-3">
-          {pipeline.latency_ms && Object.keys(pipeline.latency_ms).length > 0 && (
-            <div className="hidden items-center gap-2 text-xs text-slate-400 sm:flex">
-              {Object.entries(pipeline.latency_ms).map(([k, v]) => (
-                <span
-                  key={k}
-                  className="rounded-md border border-slate-800 bg-surface-950 px-2 py-0.5 font-mono text-[11px]"
-                >
-                  {k.replace("_ms", "")}: <strong className="text-slate-200">{v}ms</strong>
-                </span>
-              ))}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => void onInterrupt()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
-            title="Immediately interrupt assistant speech and flush audio buffer"
-          >
-            <OctagonX className="h-3.5 w-3.5" />
-            Interrupt
-          </button>
-        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-        {STAGES.map((step, idx) => {
-          const Icon = step.icon;
-          const isActive = activeRank === idx;
-          const isCompleted = activeRank > idx;
-          return (
-            <div
-              key={step.id}
-              className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition ${
-                isActive
-                  ? "border-cyan-400/70 bg-cyan-500/15 text-cyan-200 shadow-lg shadow-cyan-500/10"
-                  : isCompleted
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                    : "border-slate-800 bg-surface-950/60 text-slate-500"
-              }`}
-            >
-              <Icon className={`h-4 w-4 shrink-0 ${isActive ? "animate-pulse" : ""}`} />
-              <span className="truncate text-xs font-medium">{step.label}</span>
-            </div>
-          );
-        })}
-      </div>
+      {/* Latency Numbers & Tactile Stop Key */}
+      <div className="flex items-center gap-3">
+        {pipeline.latency_ms && Object.keys(pipeline.latency_ms).length > 0 && (
+          <div className="hidden items-center gap-3 font-mono text-[11px] text-zinc-500 tabular md:flex">
+            {Object.entries(pipeline.latency_ms).map(([k, v]) => (
+              <span key={k}>
+                {k.replace("_ms", "").toUpperCase()}{" "}
+                <span className="text-zinc-200">{v}ms</span>
+              </span>
+            ))}
+          </div>
+        )}
 
-      {pipeline.detail && (
-        <div className="mt-3 flex items-center gap-2 text-xs text-slate-400">
-          <Activity className="h-3.5 w-3.5 text-slate-500" />
-          <span>{pipeline.detail}</span>
-        </div>
-      )}
-    </section>
+        <button
+          type="button"
+          onClick={() => void onInterrupt()}
+          className="inline-flex items-center gap-2 rounded border border-chassis-600 bg-chassis-800 px-2.5 py-1.5 font-mono text-[11px] font-medium text-zinc-200 transition hover:border-red-500/60 hover:bg-red-500/15 hover:text-red-300"
+          title="Stop active speech and flush output buffer (Esc)"
+        >
+          <Square className="h-2.5 w-2.5 fill-current text-red-400" />
+          STOP
+          <kbd className="rounded bg-chassis-950 px-1 py-0.5 text-[9px] text-zinc-500">
+            ESC
+          </kbd>
+        </button>
+      </div>
+    </header>
   );
 }

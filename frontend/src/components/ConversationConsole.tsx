@@ -1,23 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { BookOpen, Send, Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, CornerDownLeft, Volume2, VolumeX } from "lucide-react";
 import type { TurnRecord } from "@/lib/types";
 
 interface ConversationConsoleProps {
   turns: TurnRecord[];
   streamingText: string;
   onSendPrompt: (text: string, speak: boolean) => Promise<void>;
+  onOpenKnowledgeFile: (path: string) => void;
+}
+
+function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 export function ConversationConsole({
   turns,
   streamingText,
   onSendPrompt,
+  onOpenKnowledgeFile,
 }: ConversationConsoleProps) {
   const [input, setInput] = useState("");
   const [speakReply, setSpeakReply] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [turns.length, streamingText]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,102 +53,169 @@ export function ConversationConsole({
   };
 
   return (
-    <section className="flex flex-col rounded-2xl border border-slate-800 bg-surface-900/90 p-5 shadow-xl">
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
-            Live Transcript & Manual Override
-          </h2>
-          <p className="text-xs text-slate-400">
-            Voice dialogue streams automatically; type here anytime for manual commands.
-          </p>
+    <div className="flex h-full min-h-[420px] flex-col bg-chassis-950">
+      {/* Sub-header */}
+      <div className="flex items-center justify-between border-b border-chassis-700 px-5 py-2.5">
+        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-zinc-400">
+          <span>Session Log</span>
+          <span className="text-zinc-600">/</span>
+          <span className="text-zinc-500 tabular">{turns.length} entries</span>
         </div>
+
         <button
           type="button"
           onClick={() => setSpeakReply((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-            speakReply
-              ? "border-cyan-500/40 bg-cyan-500/15 text-cyan-300"
-              : "border-slate-700 bg-surface-950 text-slate-400"
-          }`}
+          className="inline-flex items-center gap-2 font-mono text-[11px] text-zinc-400 transition hover:text-zinc-200"
         >
-          {speakReply ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-          {speakReply ? "TTS On" : "Silent"}
+          {speakReply ? (
+            <Volume2 className="h-3.5 w-3.5 text-signal" />
+          ) : (
+            <VolumeX className="h-3.5 w-3.5 text-zinc-600" />
+          )}
+          <span>TTS Output</span>
+          <span
+            className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
+              speakReply ? "bg-signal" : "bg-chassis-700"
+            }`}
+          >
+            <span
+              className={`h-3 w-3 transform rounded-full bg-zinc-950 transition ${
+                speakReply ? "translate-x-3.5" : "translate-x-0.5"
+              }`}
+            />
+          </span>
         </button>
       </div>
 
-      <div className="mb-4 max-h-96 min-h-[220px] flex-1 space-y-3 overflow-y-auto rounded-xl border border-slate-800/90 bg-surface-950/70 p-4">
+      {/* Editorial Transcript Stream */}
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-5 overflow-y-auto px-5 py-5"
+      >
         {turns.length === 0 && !streamingText && (
-          <div className="py-12 text-center text-xs text-slate-500">
-            No turns yet. Speak into your laptop microphone (or type a manual prompt below).
+          <div className="flex h-full flex-col items-start justify-center py-12 text-left">
+            <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+              Standing By — Acoustic Input Open
+            </p>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+              Speak directly into your active audio bus, or issue a manual command below.
+              Ask to remember tasks or notes to update your OKF Markdown knowledge base automatically.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                "What is my system status?",
+                "Remind me to wire the INMP441 mic",
+                "Summarize my profile from OKF",
+              ].map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => setInput(sample)}
+                  className="rounded border border-chassis-700 bg-chassis-900 px-2.5 py-1.5 font-mono text-[11px] text-zinc-400 transition hover:border-chassis-600 hover:text-zinc-100"
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
-        {turns.map((turn, i) => (
-          <div
-            key={`${turn.turn_id}-${turn.role}-${i}`}
-            className={`flex flex-col ${turn.role === "user" ? "items-end" : "items-start"}`}
-          >
-            <div
-              className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${
-                turn.role === "user"
-                  ? "bg-cyan-600/25 text-cyan-50 ring-1 ring-cyan-500/40"
-                  : "bg-surface-800 text-slate-100 ring-1 ring-slate-700"
+        {turns.map((turn, idx) => {
+          const isUser = turn.role === "user";
+          return (
+            <article
+              key={`${turn.turn_id}-${turn.role}-${idx}`}
+              className={`border-l-2 pl-4 ${
+                isUser ? "border-signal" : "border-chassis-600"
               }`}
             >
-              <div className="mb-1 flex items-center gap-2 text-[10px] uppercase tracking-wider text-slate-400">
-                <span>{turn.role === "user" ? "You" : "VoxIoT"}</span>
-                {turn.source && <span>• {turn.source}</span>}
+              <div className="mb-1.5 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
+                <span className={isUser ? "font-semibold text-signal" : "font-semibold text-zinc-300"}>
+                  {isUser ? "You" : "VoxIoT"}
+                </span>
+                {turn.source && <span className="text-zinc-600">{turn.source}</span>}
+                {turn.created_at && (
+                  <span className="text-zinc-600 tabular">{formatTime(turn.created_at)}</span>
+                )}
+                {turn.latency_ms?.total_ms !== undefined && (
+                  <span className="text-zinc-500 tabular">
+                    {turn.latency_ms.total_ms}ms
+                  </span>
+                )}
               </div>
-              <p className="whitespace-pre-wrap leading-relaxed">{turn.text}</p>
+
+              <p className="max-w-3xl whitespace-pre-wrap text-[14px] leading-6 text-zinc-100">
+                {turn.text}
+              </p>
 
               {turn.citations && turn.citations.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-700/70 pt-2">
-                  {turn.citations.map((c, idx) => (
-                    <span
-                      key={`${c.concept_id}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300"
-                      title={c.snippet}
-                    >
-                      <BookOpen className="h-3 w-3" />
-                      {c.source_type}: {c.title}
-                    </span>
-                  ))}
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {turn.citations.map((c, cIdx) => {
+                    const isOkf = c.source_type === "okf";
+                    const mdPath = `${c.concept_id}.md`;
+                    return isOkf ? (
+                      <button
+                        key={`${c.concept_id}-${cIdx}`}
+                        type="button"
+                        onClick={() => onOpenKnowledgeFile(mdPath)}
+                        className="inline-flex items-center gap-1 rounded border border-chassis-700 bg-chassis-900 px-2 py-0.5 font-mono text-[10px] text-zinc-400 transition hover:border-signal/60 hover:text-zinc-100"
+                        title={`Open knowledge/${mdPath}`}
+                      >
+                        <span>{mdPath}</span>
+                        <ArrowUpRight className="h-2.5 w-2.5 text-zinc-500" />
+                      </button>
+                    ) : (
+                      <span
+                        key={`${c.concept_id}-${cIdx}`}
+                        className="inline-flex items-center rounded border border-chassis-700 bg-chassis-900 px-2 py-0.5 font-mono text-[10px] text-zinc-500"
+                      >
+                        {c.source_type}:{c.title}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
-            </div>
-          </div>
-        ))}
+            </article>
+          );
+        })}
 
         {streamingText && (
-          <div className="flex flex-col items-start">
-            <div className="max-w-[85%] rounded-2xl bg-surface-800/90 px-3.5 py-2.5 text-sm text-cyan-100 ring-1 ring-cyan-500/40">
-              <div className="mb-1 text-[10px] uppercase tracking-wider text-cyan-400">
-                VoxIoT • Streaming...
-              </div>
-              <p className="whitespace-pre-wrap leading-relaxed">{streamingText}</p>
+          <article className="border-l-2 border-signal/70 pl-4">
+            <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-signal">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />
+              <span>VoxIoT — Streaming</span>
             </div>
-          </div>
+            <p className="max-w-3xl whitespace-pre-wrap text-[14px] leading-6 text-zinc-100">
+              {streamingText}
+            </p>
+          </article>
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2">
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type a manual command or 'Remind me to test ESP32 tomorrow'..."
-          className="flex-1 rounded-xl border border-slate-700 bg-surface-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={submitting || !input.trim()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Send className="h-4 w-4" />
-          Send
-        </button>
+      {/* Anchored Command Bar */}
+      <form
+        onSubmit={handleSubmit}
+        className="border-t border-chassis-700 bg-chassis-900 p-3"
+      >
+        <div className="flex items-center gap-2 rounded-md border border-chassis-700 bg-chassis-950 px-3 py-2 focus-within:border-chassis-600">
+          <span className="font-mono text-xs text-signal">&gt;</span>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Issue manual voice/text command..."
+            className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={submitting || !input.trim()}
+            className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-950 transition hover:bg-signal hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            SEND
+            <CornerDownLeft className="h-3 w-3" />
+          </button>
+        </div>
       </form>
-    </section>
+    </div>
   );
 }
