@@ -34,10 +34,10 @@ class AdaptiveVAD:
         min_speech_frames: int = 3,
     ) -> None:
         self.frame_ms = frame_ms
-        # Sensitivity 1 (strict) -> 3 (sensitive)
-        thresholds = {1: 0.032, 2: 0.018, 3: 0.010}
-        self.base_threshold = thresholds.get(sensitivity, 0.018)
-        self.noise_floor = self.base_threshold * 0.45
+        # Sensitivity 1 (strict) -> 3 (sensitive, tuned for laptop internal mic arrays)
+        thresholds = {1: 0.014, 2: 0.007, 3: 0.0035}
+        self.base_threshold = thresholds.get(sensitivity, 0.007)
+        self.noise_floor = self.base_threshold * 0.35
         self._pre_roll: deque[bytes] = deque(maxlen=max(1, pre_roll_ms // frame_ms))
         self._hangover_limit = max(1, silence_hangover_ms // frame_ms)
         self._min_speech_frames = min_speech_frames

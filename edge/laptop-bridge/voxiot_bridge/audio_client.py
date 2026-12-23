@@ -288,8 +288,16 @@ class LaptopAudioBridge:
                 decision = self.vad.process_frame(frame)
                 self._latest_rms = decision.rms
 
+                # Echo guard: require stronger voice energy to barge-in while speakers are playing
+                if self._is_playing_tts and not self.vad.is_speaking:
+                    continue
+
                 if decision.state == "speech_start":
+                    if self._is_playing_tts and decision.rms < 0.025:
+                        self.vad.reset()
+                        continue
                     active_turn_id = f"voice-{uuid.uuid4().hex[:8]}"
+                    logger.info("Voice input started (turn=%s, rms=%.4f)", active_turn_id, decision.rms)
                     if self.barge_in_enabled and self._is_playing_tts:
                         self.flush_playback()
                         await ws.send(
@@ -316,6 +324,7 @@ class LaptopAudioBridge:
                 elif decision.state == "speech_end":
                     for f in decision.frames_to_send:
                         await ws.send(f)
+                    logger.info("Voice input ended (turn=%s)", active_turn_id)
                     await ws.send(
                         make_envelope(
                             "speech.end",

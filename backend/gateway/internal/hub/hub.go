@@ -143,12 +143,14 @@ func (h *Hub) ServeEdge(deviceID, kind string, conn *websocket.Conn) {
 	h.edges[deviceID] = client
 	h.mu.Unlock()
 
-	h.reg.UpsertDevice(protocol.DeviceHelloPayload{
-		DeviceID:  deviceID,
-		Kind:      kind,
-		Transport: "websocket",
-	})
-	h.BroadcastSnapshot()
+	if kind != "web_mic" {
+		h.reg.UpsertDevice(protocol.DeviceHelloPayload{
+			DeviceID:  deviceID,
+			Kind:      kind,
+			Transport: "websocket",
+		})
+		h.BroadcastSnapshot()
+	}
 
 	go client.writePump()
 	defer func() {
@@ -158,8 +160,10 @@ func (h *Hub) ServeEdge(deviceID, kind string, conn *websocket.Conn) {
 		}
 		h.mu.Unlock()
 		client.close()
-		h.reg.MarkOffline(deviceID)
-		h.BroadcastSnapshot()
+		if kind != "web_mic" {
+			h.reg.MarkOffline(deviceID)
+			h.BroadcastSnapshot()
+		}
 	}()
 
 	for {
@@ -254,7 +258,7 @@ func (h *Hub) routeEdgeAudioToAI(edge *Client, pcm []byte) {
 	if !h.isActiveAudioEdge(edge) {
 		return
 	}
-	if !h.reg.IsModuleEnabled(edge.ID, "microphone") {
+	if edge.Kind != "web_mic" && !h.reg.IsModuleEnabled(edge.ID, "microphone") {
 		return
 	}
 	h.mu.RLock()
@@ -277,6 +281,9 @@ func (h *Hub) routeAIAudioToEdge(pcm []byte) {
 }
 
 func (h *Hub) isActiveAudioEdge(edge *Client) bool {
+	if edge.Kind == "web_mic" {
+		return true
+	}
 	route := h.reg.AudioRoute()
 	if route == protocol.AudioRouteLaptopBridge && edge.Kind == "laptop_bridge" {
 		return true
@@ -343,7 +350,7 @@ func (h *Hub) handleEdgeEvent(edge *Client, raw []byte) {
 			h.BroadcastSnapshot()
 		}
 	case protocol.EventSpeechStart:
-		if !h.isActiveAudioEdge(edge) || !h.reg.IsModuleEnabled(edge.ID, "microphone") {
+		if !h.isActiveAudioEdge(edge) || (edge.Kind != "web_mic" && !h.reg.IsModuleEnabled(edge.ID, "microphone")) {
 			return
 		}
 		h.reg.SetPipelineState(protocol.StageListening, env.TurnID, "Speech detected on "+edge.ID, nil)
