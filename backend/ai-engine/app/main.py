@@ -86,6 +86,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "tts": orchestrator.tts.name,
             },
             "memory": memory_service.status_summary(),
+            "wake": {
+                "enabled": orchestrator.wake_controller.enabled,
+                "name": orchestrator.wake_controller.wake_name,
+                "awake": orchestrator.wake_controller.awake,
+            },
         }
 
     @app.get("/api/providers")

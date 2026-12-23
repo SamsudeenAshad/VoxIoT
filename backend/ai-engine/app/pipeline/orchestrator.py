@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 from app.config import Settings
 from app.models import Citation, Envelope, TurnResult
+from app.pipeline.wake_word import WakeWordController
 from app.providers.llamaindex_compat import ChatMessage, MessageRole
 from app.providers.llm import LLMProvider, SentenceStreamBuffer, SessionMemoryManager
 from app.providers.stt import STTProvider
@@ -22,7 +23,7 @@ EventCallback = Callable[[Envelope], Awaitable[None]]
 AudioCallback = Callable[[bytes], Awaitable[None]]
 
 DEFAULT_SYSTEM_PROMPT = (
-    "You are VoxIoT, a helpful, concise, personalized voice assistant running on the user's "
+    "You are Udo (powered by VoxIoT), a helpful, concise, personalized voice assistant running on the user's "
     "edge-to-cloud hardware. Respond naturally as spoken dialogue (short clear sentences, "
     "avoid markdown tables or raw URLs unless explicitly asked). Use personal context from "
     "the OKF knowledge base and conversation memory whenever relevant."
@@ -60,8 +61,21 @@ class VoicePipelineOrchestrator:
         self.tts = tts
         self.memory = memory or SessionMemoryManager()
         self.context_hook = context_hook
+        self.wake_controller = WakeWordController(
+            enabled=settings.wake_word_enabled,
+            wake_name=settings.wake_word_name,
+            start_awake=settings.wake_start_awake,
+        )
         self._active_task: asyncio.Task[Any] | None = None
         self._lock = asyncio.Lock()
+
+    def resting_stage(self) -> tuple[str, str]:
+        name = self.wake_controller.wake_name.title()
+        if self.wake_controller.enabled and not self.wake_controller.awake:
+            return "sleeping", f'Sleeping — say "Hi {name}" to wake'
+        if self.wake_controller.enabled:
+            return "idle", f'Awake — listening (say "Bye {name}" to sleep)'
+        return "idle", "Ready"
 
     async def cancel_active_turn(self, reason: str = "barge_in") -> bool:
         """Immediately cancel any in-flight LLM/TTS streaming turn."""
@@ -181,25 +195,112 @@ class VoicePipelineOrchestrator:
                 )
                 latency["stt_ms"] = int((time.perf_counter() - t_stt) * 1000)
                 user_text = stt_res.text.strip()
-                await self._emit(
-                    on_event,
-                    "transcript.final",
-                    session_id,
-                    turn_id,
-                    {
-                        "text": user_text,
-                        "provider": stt_res.provider,
-                        "confidence": stt_res.confidence,
-                    },
-                )
+
+                if user_text:
+                    decision = self.wake_controller.evaluate_voice(user_text)
+                    name = self.wake_controller.wake_name.title()
+                    if decision.action == "ignore":
+                        rest_stage, rest_detail = self.resting_stage()
+                        await self._emit(
+                            on_event,
+                            "pipeline.state",
+                            session_id,
+                            turn_id,
+                            {"stage": rest_stage, "detail": rest_detail},
+                        )
+                        return TurnResult(
+                            turn_id=turn_id,
+                            session_id=session_id,
+                            user_text="",
+                            assistant_text="",
+                            latency_ms=latency,
+                        )
+
+                    await self._emit(
+                        on_event,
+                        "transcript.final",
+                        session_id,
+                        turn_id,
+                        {
+                            "text": user_text,
+                            "provider": stt_res.provider,
+                            "confidence": stt_res.confidence,
+                        },
+                    )
+
+                    if decision.action in ("wake_only", "sleep"):
+                        reply_text = (
+                            f"Hi! {name} is awake and listening."
+                            if decision.action == "wake_only"
+                            else f"Going to sleep. Say Hi {name} whenever you need me."
+                        )
+                        if speak and on_audio is not None:
+                            await self._emit(
+                                on_event,
+                                "pipeline.state",
+                                session_id,
+                                turn_id,
+                                {"stage": "speaking", "detail": f"TTS via {self.tts.name}"},
+                            )
+                            await self._emit(
+                                on_event,
+                                "audio.stream.start",
+                                session_id,
+                                turn_id,
+                                {"sample_rate": self.settings.tts_sample_rate, "channels": 1},
+                            )
+                            try:
+                                async for pcm_chunk in self.tts.synthesize_stream(reply_text):
+                                    if pcm_chunk:
+                                        audio_bytes_sent += len(pcm_chunk)
+                                        await on_audio(pcm_chunk)
+                            except asyncio.CancelledError:
+                                raise
+                            except Exception as tts_exc:
+                                logger.warning("Wake/sleep TTS failed: %s", tts_exc)
+                            await self._emit(
+                                on_event,
+                                "audio.stream.end",
+                                session_id,
+                                turn_id,
+                                {"bytes_sent": audio_bytes_sent},
+                            )
+
+                        latency["total_ms"] = int((time.perf_counter() - t0) * 1000)
+                        await self._emit(
+                            on_event,
+                            "assistant.text.final",
+                            session_id,
+                            turn_id,
+                            {"text": reply_text, "citations": [], "latency_ms": latency},
+                        )
+                        rest_stage, rest_detail = self.resting_stage()
+                        await self._emit(
+                            on_event,
+                            "pipeline.state",
+                            session_id,
+                            turn_id,
+                            {"stage": rest_stage, "detail": rest_detail, "latency_ms": latency},
+                        )
+                        return TurnResult(
+                            turn_id=turn_id,
+                            session_id=session_id,
+                            user_text=user_text,
+                            assistant_text=reply_text,
+                            latency_ms=latency,
+                            audio_bytes_sent=audio_bytes_sent,
+                        )
+
+                    user_text = decision.cleaned_text or user_text
 
             if not user_text:
+                rest_stage, rest_detail = self.resting_stage()
                 await self._emit(
                     on_event,
                     "pipeline.state",
                     session_id,
                     turn_id,
-                    {"stage": "idle", "detail": "Empty utterance ignored"},
+                    {"stage": rest_stage, "detail": rest_detail},
                 )
                 return TurnResult(
                     turn_id=turn_id,
@@ -345,12 +446,13 @@ class VoicePipelineOrchestrator:
                     "latency_ms": latency,
                 },
             )
+            rest_stage, rest_detail = self.resting_stage()
             await self._emit(
                 on_event,
                 "pipeline.state",
                 session_id,
                 turn_id,
-                {"stage": "idle", "detail": "Turn complete", "latency_ms": latency},
+                {"stage": rest_stage, "detail": rest_detail, "latency_ms": latency},
             )
 
             # Background memory consolidation (non-blocking for voice latency)

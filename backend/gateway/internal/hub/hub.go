@@ -574,6 +574,29 @@ func (h *Hub) SendDeviceCommand(cmd protocol.DeviceCommandPayload) error {
 	return nil
 }
 
+// SetAssistantWake forwards a manual wake/sleep command to the AI engine.
+func (h *Hub) SetAssistantWake(awake bool) error {
+	env, err := protocol.NewEnvelope(protocol.EventAssistantWakeSet, "dashboard", "default", "", map[string]any{"awake": awake})
+	if err != nil {
+		return err
+	}
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return err
+	}
+	h.forwardToAI(raw)
+	stage := protocol.StageSleeping
+	detail := `Sleeping — say "Hi Udo" to wake`
+	if awake {
+		stage = protocol.StageIdle
+		detail = `Awake — listening (say "Bye Udo" to sleep)`
+	}
+	h.reg.SetPipelineState(stage, "", detail, nil)
+	h.notifyHardwareStage(stage, "")
+	h.BroadcastSnapshot()
+	return nil
+}
+
 // BroadcastSnapshot sends the complete system state snapshot to every dashboard client.
 func (h *Hub) BroadcastSnapshot() {
 	snap := h.reg.Snapshot(h.ActiveClientCount())

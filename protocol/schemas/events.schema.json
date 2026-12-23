@@ -17,6 +17,7 @@
         "speech.end",
         "barge_in",
         "manual.prompt",
+        "assistant.wake.set",
         "pipeline.state",
         "transcript.partial",
         "transcript.final",
@@ -69,6 +70,7 @@
     "pipelineStage": {
       "type": "string",
       "enum": [
+        "sleeping",
         "idle",
         "listening",
         "transcribing",
