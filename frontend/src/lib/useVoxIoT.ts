@@ -132,6 +132,14 @@ export function useVoxIoT() {
     await fetch(`${GATEWAY_HTTP}/api/pipeline/interrupt`, { method: "POST" });
   }, []);
 
+  const setAssistantWake = useCallback(async (awake: boolean) => {
+    await fetch(`${GATEWAY_HTTP}/api/assistant/wake`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ awake }),
+    });
+  }, []);
+
   const sendDeviceCommand = useCallback(
     async (deviceId: string, command: string, args: Record<string, unknown> = {}) => {
       await fetch(`${GATEWAY_HTTP}/api/devices/${encodeURIComponent(deviceId)}/command`, {
@@ -153,6 +161,7 @@ export function useVoxIoT() {
     setAudioRoute,
     sendManualPrompt,
     triggerInterrupt,
+    setAssistantWake,
     sendDeviceCommand,
   };
 }

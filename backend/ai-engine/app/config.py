@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     # Audio settings
     audio_sample_rate: int = Field(default=16000, alias="AUDIO_SAMPLE_RATE")
 
+    # Wake / Sleep Voice Mode ("Hi Udo" / "Bye Udo")
+    wake_word_enabled: bool = Field(default=False, alias="WAKE_WORD_ENABLED")
+    wake_word_name: str = Field(default="udo", alias="WAKE_WORD_NAME")
+    wake_start_awake: bool = Field(default=False, alias="WAKE_START_AWAKE")
+
     def effective_stt_provider(self) -> str:
         if self.stt_provider != "mock" and not self.stt_api_key.strip():
             return "mock"

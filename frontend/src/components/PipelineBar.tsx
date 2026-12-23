@@ -1,6 +1,6 @@
 "use client";
 
-import { Square } from "lucide-react";
+import { Moon, Square, Sun } from "lucide-react";
 import type { PipelineStage, PipelineStatus } from "@/lib/types";
 
 const TRACK: { id: PipelineStage; code: string }[] = [
@@ -32,17 +32,41 @@ function stageIndex(stage: PipelineStage): number {
 interface PipelineBarProps {
   pipeline: PipelineStatus;
   onInterrupt: () => Promise<void>;
+  onToggleWake: (awake: boolean) => Promise<void>;
 }
 
-export function PipelineBar({ pipeline, onInterrupt }: PipelineBarProps) {
+export function PipelineBar({ pipeline, onInterrupt, onToggleWake }: PipelineBarProps) {
   const activeIdx = stageIndex(pipeline.stage);
   const isError = pipeline.stage === "error";
+  const isSleeping = pipeline.stage === "sleeping";
   const isBusy = activeIdx >= 0;
 
   return (
     <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-chassis-700 bg-chassis-900/95 px-4 py-2 lg:px-6">
       {/* Segmented Hardware Signal Track */}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void onToggleWake(isSleeping)}
+          className={`inline-flex items-center gap-2 rounded border px-2.5 py-1.5 font-mono text-[11px] font-medium tracking-wider transition ${
+            isSleeping
+              ? "border-chassis-600 bg-chassis-950 text-zinc-400 hover:border-signal/60 hover:text-zinc-100"
+              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
+          }`}
+          title={
+            isSleeping
+              ? 'Udo is sleeping. Say "Hi Udo" or click to wake.'
+              : 'Udo is awake. Say "Bye Udo" or click to sleep.'
+          }
+        >
+          {isSleeping ? (
+            <Moon className="h-3 w-3 text-amber-400" />
+          ) : (
+            <Sun className="h-3 w-3 text-emerald-400" />
+          )}
+          <span>{isSleeping ? "UDO · SLEEP" : "UDO · AWAKE"}</span>
+        </button>
+
         <div className="flex items-center gap-1 rounded border border-chassis-700 bg-chassis-950 p-1">
           {TRACK.map((step, idx) => {
             const active = activeIdx === idx;

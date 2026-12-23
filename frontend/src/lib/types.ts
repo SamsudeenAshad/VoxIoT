@@ -1,4 +1,5 @@
 export type PipelineStage =
+  | "sleeping"
   | "idle"
   | "listening"
   | "transcribing"

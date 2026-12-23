@@ -77,6 +77,9 @@ services:
       RAG_ENABLED: ${RAG_ENABLED:-false}
       DATABASE_URL: ${DATABASE_URL:-postgresql://voxiot:voxiot_dev_password@postgres:5432/voxiot}
       LOCAL_STATE_DB: /app/data/voxiot_state.sqlite3
+      WAKE_WORD_ENABLED: ${WAKE_WORD_ENABLED:-true}
+      WAKE_WORD_NAME: ${WAKE_WORD_NAME:-udo}
+      WAKE_START_AWAKE: ${WAKE_START_AWAKE:-false}
     ports:
       - "${AI_ENGINE_PORT:-8000}:8000"
     volumes:

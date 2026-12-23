@@ -62,6 +62,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/command", s.handleDeviceCommand)
 	mux.HandleFunc("POST /api/audio/route", s.handleSetAudioRoute)
 	mux.HandleFunc("POST /api/manual/prompt", s.handleManualPrompt)
+	mux.HandleFunc("POST /api/assistant/wake", s.handleAssistantWake)
 	mux.HandleFunc("POST /api/pipeline/interrupt", s.handleInterrupt)
 
 	// WebSocket Endpoints
@@ -179,6 +180,21 @@ func (s *Server) handleManualPrompt(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleInterrupt(w http.ResponseWriter, r *http.Request) {
 	s.hub.TriggerBargeIn("rest", "default", "")
 	writeJSON(w, http.StatusOK, map[string]any{"status": "interrupted"})
+}
+
+func (s *Server) handleAssistantWake(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Awake bool `json:"awake"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json body"})
+		return
+	}
+	if err := s.hub.SetAssistantWake(body.Awake); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"awake": body.Awake})
 }
 
 func (s *Server) handleEdgeWS(w http.ResponseWriter, r *http.Request) {

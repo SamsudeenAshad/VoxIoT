@@ -16,6 +16,7 @@ const (
 	EventSpeechEnd         = "speech.end"
 	EventBargeIn           = "barge_in"
 	EventManualPrompt      = "manual.prompt"
+	EventAssistantWakeSet  = "assistant.wake.set"
 	EventPipelineState     = "pipeline.state"
 	EventTranscriptPartial = "transcript.partial"
 	EventTranscriptFinal   = "transcript.final"
@@ -30,6 +31,7 @@ const (
 
 // Pipeline stages.
 const (
+	StageSleeping     = "sleeping"
 	StageIdle         = "idle"
 	StageListening    = "listening"
 	StageTranscribing = "transcribing"

@@ -134,11 +134,25 @@ class GatewayBridgeClient:
                     "llm_provider": self.orchestrator.llm.name,
                     "tts_provider": self.orchestrator.tts.name,
                     "rag_enabled": self.settings.rag_enabled,
+                    "wake_word": self.orchestrator.wake_controller.wake_name
+                    if self.orchestrator.wake_controller.enabled
+                    else "disabled",
+                    "awake": self.orchestrator.wake_controller.awake,
                 },
                 "modules": self._module_descriptors(),
             },
         )
         await self._send_envelope(ws, hello)
+        rest_stage, rest_detail = self.orchestrator.resting_stage()
+        await self._send_envelope(
+            ws,
+            Envelope(
+                type="pipeline.state",
+                ts=datetime.now(UTC),
+                source="ai-engine",
+                payload={"stage": rest_stage, "detail": rest_detail},
+            ),
+        )
 
     async def _heartbeat_loop(self, ws: Any) -> None:
         while not self._stop.is_set():
@@ -153,6 +167,7 @@ class GatewayBridgeClient:
                         "stt_provider": self.orchestrator.stt.name,
                         "llm_provider": self.orchestrator.llm.name,
                         "tts_provider": self.orchestrator.tts.name,
+                        "awake": self.orchestrator.wake_controller.awake,
                     },
                     "modules": self._module_descriptors(),
                 },
@@ -200,6 +215,19 @@ class GatewayBridgeClient:
             elif env.type == "barge_in":
                 self._pcm_buffer.clear()
                 await self.orchestrator.cancel_active_turn("barge_in")
+
+            elif env.type == "assistant.wake.set":
+                awake = bool(env.payload.get("awake", True))
+                self.orchestrator.wake_controller.set_awake(awake)
+                rest_stage, rest_detail = self.orchestrator.resting_stage()
+                await emit_event(
+                    Envelope(
+                        type="pipeline.state",
+                        ts=datetime.now(UTC),
+                        source="ai-engine",
+                        payload={"stage": rest_stage, "detail": rest_detail},
+                    )
+                )
 
             elif env.type == "manual.prompt":
                 text = str(env.payload.get("text", "")).strip()
