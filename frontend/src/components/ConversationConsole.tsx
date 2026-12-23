@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CornerDownLeft, Volume2, VolumeX } from "lucide-react";
+import {
+  ArrowUpRight,
+  CornerDownLeft,
+  Mic,
+  Square,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import type { TurnRecord } from "@/lib/types";
+import { useVoiceInput } from "@/lib/useVoiceInput";
 
 interface ConversationConsoleProps {
   turns: TurnRecord[];
@@ -21,6 +29,12 @@ function formatTime(iso: string): string {
   });
 }
 
+function formatElapsed(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function ConversationConsole({
   turns,
   streamingText,
@@ -31,6 +45,7 @@ export function ConversationConsole({
   const [speakReply, setSpeakReply] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { recording, level, elapsedSec, micError, toggleRecording } = useVoiceInput();
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -98,8 +113,8 @@ export function ConversationConsole({
               Standing By — Acoustic Input Open
             </p>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-              Speak directly into your active audio bus, or issue a manual command below.
-              Ask to remember tasks or notes to update your OKF Markdown knowledge base automatically.
+              Speak hands-free into your laptop microphone, click the Mic key below to record a voice turn,
+              or type a command directly.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {[
@@ -192,30 +207,80 @@ export function ConversationConsole({
         )}
       </div>
 
-      {/* Anchored Command Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="border-t border-chassis-700 bg-chassis-900 p-3"
-      >
-        <div className="flex items-center gap-2 rounded-md border border-chassis-700 bg-chassis-950 px-3 py-2 focus-within:border-chassis-600">
-          <span className="font-mono text-xs text-signal">&gt;</span>
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Issue manual voice/text command..."
-            className="flex-1 bg-transparent text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={submitting || !input.trim()}
-            className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-3 py-1 font-mono text-[11px] font-semibold text-zinc-950 transition hover:bg-signal hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-30"
+      {/* Anchored Command & Voice Input Dock */}
+      <div className="border-t border-chassis-700 bg-chassis-900 p-3">
+        {micError && (
+          <div className="mb-2 rounded border border-red-500/40 bg-red-500/10 px-3 py-1.5 font-mono text-[11px] text-red-300">
+            {micError}
+          </div>
+        )}
+
+        {recording ? (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-signal bg-chassis-950 px-3.5 py-2">
+            <div className="flex items-center gap-3">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-signal" />
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-signal">
+                Recording Voice
+              </span>
+              <span className="font-mono text-xs text-zinc-400 tabular">
+                {formatElapsed(elapsedSec)}
+              </span>
+
+              {/* Live VU Meter */}
+              <div className="hidden items-end gap-0.5 sm:flex" aria-label="Microphone level">
+                {[12, 24, 36, 48, 60, 72, 84, 96].map((thresh) => (
+                  <span
+                    key={thresh}
+                    className={`h-3 w-1 rounded-sm transition-colors ${
+                      level >= thresh ? "bg-signal" : "bg-chassis-700"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleRecording}
+              className="inline-flex items-center gap-1.5 rounded bg-signal px-3 py-1 font-mono text-[11px] font-semibold text-zinc-950 transition hover:bg-orange-400"
+            >
+              <Square className="h-2.5 w-2.5 fill-current" />
+              SEND VOICE
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleSubmit}
+            className="flex items-center gap-2 rounded-md border border-chassis-700 bg-chassis-950 px-2.5 py-1.5 focus-within:border-chassis-600"
           >
-            SEND
-            <CornerDownLeft className="h-3 w-3" />
-          </button>
-        </div>
-      </form>
+            <button
+              type="button"
+              onClick={toggleRecording}
+              className="inline-flex items-center gap-1.5 rounded border border-chassis-600 bg-chassis-800 px-2.5 py-1.5 font-mono text-[11px] font-medium text-zinc-200 transition hover:border-signal hover:text-signal"
+              title="Click to record voice input (16kHz PCM -> Deepgram STT)"
+            >
+              <Mic className="h-3.5 w-3.5 text-signal" />
+              VOICE
+            </button>
+
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Click VOICE to speak, or type a manual command..."
+              className="flex-1 bg-transparent px-1 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={submitting || !input.trim()}
+              className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-zinc-950 transition hover:bg-signal hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              SEND
+              <CornerDownLeft className="h-3 w-3" />
+            </button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
