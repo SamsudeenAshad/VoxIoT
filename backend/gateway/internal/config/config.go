@@ -31,7 +31,7 @@ func Load() Config {
 	}
 
 	route := getEnv("AUDIO_ROUTE_MODE", "laptop_bridge")
-	if route != "laptop_bridge" && route != "esp32_i2s" {
+	if route != "laptop_bridge" && route != "hybrid_esp32_spk" && route != "esp32_i2s" {
 		route = "laptop_bridge"
 	}
 

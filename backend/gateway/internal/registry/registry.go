@@ -26,9 +26,15 @@ type Registry struct {
 	recentTurns    []protocol.TurnRecord
 }
 
+func isValidAudioRoute(mode string) bool {
+	return mode == protocol.AudioRouteLaptopBridge ||
+		mode == protocol.AudioRouteHybridESP32Spk ||
+		mode == protocol.AudioRouteESP32I2S
+}
+
 // New creates a Registry pre-seeded with the default VoxIoT topology nodes.
 func New(defaultAudioRoute string) *Registry {
-	if defaultAudioRoute != protocol.AudioRouteLaptopBridge && defaultAudioRoute != protocol.AudioRouteESP32I2S {
+	if !isValidAudioRoute(defaultAudioRoute) {
 		defaultAudioRoute = protocol.AudioRouteLaptopBridge
 	}
 	r := &Registry{
@@ -250,9 +256,9 @@ func (r *Registry) IsModuleEnabled(deviceID, kind string) bool {
 	return true
 }
 
-// SetAudioRoute changes the active audio route ("laptop_bridge" or "esp32_i2s").
+// SetAudioRoute changes the active audio route ("laptop_bridge", "hybrid_esp32_spk", or "esp32_i2s").
 func (r *Registry) SetAudioRoute(mode string) error {
-	if mode != protocol.AudioRouteLaptopBridge && mode != protocol.AudioRouteESP32I2S {
+	if !isValidAudioRoute(mode) {
 		return ErrInvalidAudioMode
 	}
 	r.mu.Lock()
