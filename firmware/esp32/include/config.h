@@ -34,10 +34,10 @@
 #define VOXIOT_I2S_MIC_WS  15
 #define VOXIOT_I2S_MIC_SD  32
 
-// Planned MAX98357A I2S Speaker Amplifier Pinout
-#define VOXIOT_I2S_SPK_BCLK 26
-#define VOXIOT_I2S_SPK_LRC  25
-#define VOXIOT_I2S_SPK_DOUT 22
+// MAX98357A I2S Speaker Amplifier Pinout (single-side header next to VIN/GND)
+#define VOXIOT_I2S_SPK_BCLK 27
+#define VOXIOT_I2S_SPK_LRC  26
+#define VOXIOT_I2S_SPK_DOUT 25
 
 // Optional Wi-Fi & Gateway settings (override via include/secrets.h)
 #if __has_include("secrets.h")

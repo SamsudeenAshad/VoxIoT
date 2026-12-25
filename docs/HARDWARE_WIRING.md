@@ -37,9 +37,9 @@ If Windows Device Manager shows `CP2102 USB to UART Bridge Controller` with **Co
 | :--- | :--- | :--- |
 | `VIN` | `5V` (or `3V3`) | 5V recommended for louder 4Ω/8Ω speaker output |
 | `GND` | `GND` | Common ground |
-| `BCLK` | `GPIO 26` | `VOXIOT_I2S_SPK_BCLK` |
-| `LRC` | `GPIO 25` | `VOXIOT_I2S_SPK_LRC` |
-| `DIN` | `GPIO 22` | `VOXIOT_I2S_SPK_DOUT` |
+| `BCLK` | `GPIO 27` | `VOXIOT_I2S_SPK_BCLK` |
+| `LRC` | `GPIO 26` | `VOXIOT_I2S_SPK_LRC` |
+| `DIN` | `GPIO 25` | `VOXIOT_I2S_SPK_DOUT` |
 | `SPK+ / SPK-` | `4Ω–8Ω 3W Speaker` | Speaker terminals |
 
 ---

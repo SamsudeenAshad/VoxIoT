@@ -102,9 +102,9 @@ const ESP32_PINS = [
   { group: "INMP441 I2S Mic", pin: "SCK", gpio: "GPIO 14" },
   { group: "INMP441 I2S Mic", pin: "WS", gpio: "GPIO 15" },
   { group: "INMP441 I2S Mic", pin: "SD", gpio: "GPIO 32" },
-  { group: "MAX98357A Amp", pin: "BCLK", gpio: "GPIO 26" },
-  { group: "MAX98357A Amp", pin: "LRC", gpio: "GPIO 25" },
-  { group: "MAX98357A Amp", pin: "DOUT", gpio: "GPIO 22" },
+  { group: "MAX98357A Amp", pin: "BCLK", gpio: "GPIO 27" },
+  { group: "MAX98357A Amp", pin: "LRC", gpio: "GPIO 26" },
+  { group: "MAX98357A Amp", pin: "DOUT", gpio: "GPIO 25" },
   { group: "Status Indicator", pin: "LED", gpio: "GPIO 2" },
 ];
 
