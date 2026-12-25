@@ -44,8 +44,9 @@ const (
 
 // Audio routing modes.
 const (
-	AudioRouteLaptopBridge = "laptop_bridge"
-	AudioRouteESP32I2S     = "esp32_i2s"
+	AudioRouteLaptopBridge   = "laptop_bridge"
+	AudioRouteHybridESP32Spk = "hybrid_esp32_spk"
+	AudioRouteESP32I2S       = "esp32_i2s"
 )
 
 // Envelope is the canonical JSON control frame exchanged across WebSockets.

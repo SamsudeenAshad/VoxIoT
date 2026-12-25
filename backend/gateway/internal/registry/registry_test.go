@@ -61,6 +61,9 @@ func TestRegistryAudioRouteAndStaleSweep(t *testing.T) {
 	if reg.AudioRoute() != protocol.AudioRouteLaptopBridge {
 		t.Fatalf("expected fallback audio route laptop_bridge, got %s", reg.AudioRoute())
 	}
+	if err := reg.SetAudioRoute(protocol.AudioRouteHybridESP32Spk); err != nil {
+		t.Fatalf("expected hybrid_esp32_spk route to succeed: %v", err)
+	}
 	if err := reg.SetAudioRoute(protocol.AudioRouteESP32I2S); err != nil {
 		t.Fatalf("expected esp32_i2s route to succeed: %v", err)
 	}

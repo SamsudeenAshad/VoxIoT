@@ -5,6 +5,7 @@ import contextlib
 import json
 import logging
 import queue
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -72,6 +73,7 @@ class LaptopAudioBridge:
         self.mic_enabled = True
         self.speaker_enabled = True
         self._is_playing_tts = False
+        self._tts_ended_at = 0.0
         self._latest_rms = 0.0
         self._stop = asyncio.Event()
         self._playback_queue: queue.Queue[bytes] = queue.Queue(maxsize=400)
@@ -209,6 +211,7 @@ class LaptopAudioBridge:
                 self._is_playing_tts = True
             elif etype == "audio.stream.end":
                 self._is_playing_tts = False
+                self._tts_ended_at = time.monotonic()
             elif etype == "module.toggle":
                 mod_id = payload.get("module_id")
                 enabled = bool(payload.get("enabled", True))
@@ -288,12 +291,15 @@ class LaptopAudioBridge:
                 decision = self.vad.process_frame(frame)
                 self._latest_rms = decision.rms
 
-                # Echo guard: require stronger voice energy to barge-in while speakers are playing
-                if self._is_playing_tts and not self.vad.is_speaking:
+                # Echo guard: keep guard active during TTS + 0.65s tail for external ESP32 speaker playback
+                echo_guard_active = self._is_playing_tts or (
+                    time.monotonic() - self._tts_ended_at < 0.65
+                )
+                if echo_guard_active and not self.vad.is_speaking:
                     continue
 
                 if decision.state == "speech_start":
-                    if self._is_playing_tts and decision.rms < 0.025:
+                    if echo_guard_active and decision.rms < 0.025:
                         self.vad.reset()
                         continue
                     active_turn_id = f"voice-{uuid.uuid4().hex[:8]}"

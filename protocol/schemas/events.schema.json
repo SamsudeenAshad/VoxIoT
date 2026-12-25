@@ -83,7 +83,7 @@
     },
     "audioRouteMode": {
       "type": "string",
-      "enum": ["laptop_bridge", "esp32_i2s"]
+      "enum": ["laptop_bridge", "hybrid_esp32_spk", "esp32_i2s"]
     }
   }
 }

@@ -3,7 +3,13 @@ from __future__ import annotations
 import math
 import struct
 
-from voxiot_bridge.esp32_serial import ESP32_USB_IDS
+from voxiot_bridge.esp32_serial import (
+    AUDIO_FRAME_BYTES,
+    AUDIO_SYNC_0,
+    AUDIO_SYNC_1,
+    ESP32_USB_IDS,
+    pack_pcm_frame,
+)
 from voxiot_bridge.vad import AdaptiveVAD, pcm16_rms
 
 
@@ -54,3 +60,15 @@ def test_adaptive_vad_speech_lifecycle() -> None:
 
 def test_known_cp2102_usb_vid_pid_registered() -> None:
     assert (0x10C4, 0xEA60) in ESP32_USB_IDS
+
+
+def test_pack_pcm_frame_header_and_payload() -> None:
+    pcm = _make_sine_frame(freq=440.0, amp=4000)
+    assert len(pcm) == AUDIO_FRAME_BYTES
+    packet = pack_pcm_frame(pcm)
+    assert len(packet) == 4 + AUDIO_FRAME_BYTES
+    assert packet[0] == AUDIO_SYNC_0
+    assert packet[1] == AUDIO_SYNC_1
+    length = struct.unpack("<H", packet[2:4])[0]
+    assert length == AUDIO_FRAME_BYTES
+    assert packet[4:] == pcm

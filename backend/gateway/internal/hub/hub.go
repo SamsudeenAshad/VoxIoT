@@ -34,7 +34,7 @@ func newClient(id, role, kind string, conn *websocket.Conn) *Client {
 		Role: role,
 		Kind: kind,
 		conn: conn,
-		send: make(chan outboundMsg, 256),
+		send: make(chan outboundMsg, 1024),
 	}
 }
 
@@ -285,7 +285,7 @@ func (h *Hub) isActiveAudioEdge(edge *Client) bool {
 		return true
 	}
 	route := h.reg.AudioRoute()
-	if route == protocol.AudioRouteLaptopBridge && edge.Kind == "laptop_bridge" {
+	if (route == protocol.AudioRouteLaptopBridge || route == protocol.AudioRouteHybridESP32Spk) && edge.Kind == "laptop_bridge" {
 		return true
 	}
 	if route == protocol.AudioRouteESP32I2S && edge.Kind == "esp32" {
@@ -297,7 +297,7 @@ func (h *Hub) isActiveAudioEdge(edge *Client) bool {
 func (h *Hub) activeAudioEdge() *Client {
 	route := h.reg.AudioRoute()
 	wantKind := "laptop_bridge"
-	if route == protocol.AudioRouteESP32I2S {
+	if route == protocol.AudioRouteESP32I2S || route == protocol.AudioRouteHybridESP32Spk {
 		wantKind = "esp32"
 	}
 	h.mu.RLock()
@@ -443,9 +443,8 @@ func (h *Hub) handleAIEvent(raw []byte) {
 		h.broadcastDashboards(raw)
 		h.BroadcastSnapshot()
 	case protocol.EventAudioStreamStart, protocol.EventAudioStreamEnd:
-		if target := h.activeAudioEdge(); target != nil {
-			target.enqueue(websocket.TextMessage, raw)
-		}
+		// Notify all edge nodes so both speaker output and laptop mic echo-guard stay synchronized.
+		h.broadcastAllEdges(raw)
 		h.broadcastDashboards(raw)
 	default:
 		h.broadcastDashboards(raw)
