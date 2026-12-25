@@ -192,34 +192,43 @@ export function DeviceTopology({
             </div>
 
             {activeDevice.kind === "esp32" && (
-              <div className="mb-3 grid grid-cols-4 gap-1.5">
+              <div className="mb-3 space-y-1.5">
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "ping")}
+                    className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-300 hover:border-chassis-600 hover:text-zinc-100"
+                  >
+                    PING
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: true })}
+                    className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-signal hover:border-signal/60"
+                  >
+                    LED ON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: false })}
+                    className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-200"
+                  >
+                    LED OFF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "reboot")}
+                    className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-red-400 hover:border-red-500/60"
+                  >
+                    REBOOT
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "ping")}
-                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-300 hover:border-chassis-600 hover:text-zinc-100"
+                  onClick={() => void onDeviceCommand(activeDevice.id, "test_speaker")}
+                  className="flex w-full items-center justify-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 py-1.5 font-mono text-[10px] text-emerald-300 hover:bg-emerald-500/20"
                 >
-                  PING
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: true })}
-                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-signal hover:border-signal/60"
-                >
-                  LED ON
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "set_led", { on: false })}
-                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-zinc-400 hover:text-zinc-200"
-                >
-                  LED OFF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void onDeviceCommand(activeDevice.id, "reboot")}
-                  className="rounded border border-chassis-700 bg-chassis-950 py-1.5 font-mono text-[10px] text-red-400 hover:border-red-500/60"
-                >
-                  REBOOT
+                  <Speaker className="h-3 w-3" /> TEST SPEAKER CHIME
                 </button>
               </div>
             )}
@@ -378,6 +387,13 @@ export function DeviceTopology({
                     className="rounded border border-chassis-600 bg-chassis-800 px-2.5 py-1 font-mono text-[11px] text-zinc-400 hover:text-zinc-200"
                   >
                     LED OFF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeviceCommand(activeDevice.id, "test_speaker")}
+                    className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    <Speaker className="h-3 w-3" /> TEST SPK
                   </button>
                   <button
                     type="button"

@@ -1,57 +1,79 @@
 #include "i2s_hal.h"
 #include "config.h"
 
+#include <cmath>
+#include <cstring>
+
 #if VOXIOT_ENABLE_I2S_MIC || VOXIOT_ENABLE_I2S_SPEAKER
-#include <driver/i2s.h>
+#include <driver/i2s_std.h>
 #endif
+
+namespace {
+constexpr float kTwoPi = 6.28318530717958647692f;
+}  // namespace
 
 bool I2SAudioHAL::begin() {
 #if VOXIOT_ENABLE_I2S_MIC
-    i2s_config_t micCfg = {};
-    micCfg.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | I2S_MODE_RX);
-    micCfg.sample_rate = VOXIOT_SAMPLE_RATE;
-    micCfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-    micCfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
-    micCfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-    micCfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
-    micCfg.dma_buf_count = 6;
-    micCfg.dma_buf_len = VOXIOT_FRAME_SAMPLES;
-    micCfg.use_apll = false;
+    i2s_chan_config_t rxChanCfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    rxChanCfg.dma_desc_num = 6;
+    rxChanCfg.dma_frame_num = VOXIOT_FRAME_SAMPLES;
 
-    i2s_pin_config_t micPins = {};
-    micPins.bck_io_num = VOXIOT_I2S_MIC_SCK;
-    micPins.ws_io_num = VOXIOT_I2S_MIC_WS;
-    micPins.data_out_num = I2S_PIN_NO_CHANGE;
-    micPins.data_in_num = VOXIOT_I2S_MIC_SD;
+    i2s_chan_handle_t rxHandle = nullptr;
+    if (i2s_new_channel(&rxChanCfg, nullptr, &rxHandle) == ESP_OK) {
+        i2s_std_config_t micCfg = {
+            I2S_STD_CLK_DEFAULT_CONFIG(VOXIOT_SAMPLE_RATE),
+            I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+            {
+                I2S_GPIO_UNUSED,
+                static_cast<gpio_num_t>(VOXIOT_I2S_MIC_SCK),
+                static_cast<gpio_num_t>(VOXIOT_I2S_MIC_WS),
+                I2S_GPIO_UNUSED,
+                static_cast<gpio_num_t>(VOXIOT_I2S_MIC_SD),
+                {0, 0, 0},
+            },
+        };
+        micCfg.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
 
-    if (i2s_driver_install(I2S_NUM_0, &micCfg, 0, nullptr) == ESP_OK &&
-        i2s_set_pin(I2S_NUM_0, &micPins) == ESP_OK) {
-        _micReady = true;
+        if (i2s_channel_init_std_mode(rxHandle, &micCfg) == ESP_OK &&
+            i2s_channel_enable(rxHandle) == ESP_OK) {
+            _rxHandle = rxHandle;
+            _micReady = true;
+        } else {
+            i2s_del_channel(rxHandle);
+        }
     }
 #endif
 
 #if VOXIOT_ENABLE_I2S_SPEAKER
-    i2s_config_t spkCfg = {};
-    spkCfg.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | I2S_MODE_TX);
-    spkCfg.sample_rate = VOXIOT_SAMPLE_RATE;
-    spkCfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-    spkCfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
-    spkCfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-    spkCfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
-    spkCfg.dma_buf_count = 8;
-    spkCfg.dma_buf_len = VOXIOT_FRAME_SAMPLES;
-    spkCfg.use_apll = false;
-    spkCfg.tx_desc_auto_clear = true;
+    i2s_chan_config_t txChanCfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_1, I2S_ROLE_MASTER);
+    txChanCfg.dma_desc_num = 8;
+    txChanCfg.dma_frame_num = VOXIOT_FRAME_SAMPLES;
+    txChanCfg.auto_clear = true;
 
-    i2s_pin_config_t spkPins = {};
-    spkPins.bck_io_num = VOXIOT_I2S_SPK_BCLK;
-    spkPins.ws_io_num = VOXIOT_I2S_SPK_LRC;
-    spkPins.data_out_num = VOXIOT_I2S_SPK_DOUT;
-    spkPins.data_in_num = I2S_PIN_NO_CHANGE;
+    i2s_chan_handle_t txHandle = nullptr;
+    if (i2s_new_channel(&txChanCfg, &txHandle, nullptr) == ESP_OK) {
+        i2s_std_config_t spkCfg = {
+            I2S_STD_CLK_DEFAULT_CONFIG(VOXIOT_SAMPLE_RATE),
+            I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO),
+            {
+                I2S_GPIO_UNUSED,
+                static_cast<gpio_num_t>(VOXIOT_I2S_SPK_BCLK),
+                static_cast<gpio_num_t>(VOXIOT_I2S_SPK_LRC),
+                static_cast<gpio_num_t>(VOXIOT_I2S_SPK_DOUT),
+                I2S_GPIO_UNUSED,
+                {0, 0, 0},
+            },
+        };
+        // Drive both L & R slots with the mono sample so MAX98357A gets full (L+R)/2 level
+        spkCfg.slot_cfg.slot_mask = I2S_STD_SLOT_BOTH;
 
-    if (i2s_driver_install(I2S_NUM_1, &spkCfg, 0, nullptr) == ESP_OK &&
-        i2s_set_pin(I2S_NUM_1, &spkPins) == ESP_OK) {
-        _speakerReady = true;
+        if (i2s_channel_init_std_mode(txHandle, &spkCfg) == ESP_OK &&
+            i2s_channel_enable(txHandle) == ESP_OK) {
+            _txHandle = txHandle;
+            _speakerReady = true;
+        } else {
+            i2s_del_channel(txHandle);
+        }
     }
 #endif
     return true;
@@ -67,9 +89,10 @@ bool I2SAudioHAL::isSpeakerAttached() const {
 
 size_t I2SAudioHAL::readMicPcm(int16_t* dst, size_t maxSamples) {
 #if VOXIOT_ENABLE_I2S_MIC
-    if (!_micReady || !_micEnabled || !dst || maxSamples == 0) return 0;
+    if (!_micReady || !_micEnabled || !_rxHandle || !dst || maxSamples == 0) return 0;
     size_t bytesRead = 0;
-    if (i2s_read(I2S_NUM_0, dst, maxSamples * sizeof(int16_t), &bytesRead, 10 / portTICK_PERIOD_MS) == ESP_OK) {
+    auto handle = static_cast<i2s_chan_handle_t>(_rxHandle);
+    if (i2s_channel_read(handle, dst, maxSamples * sizeof(int16_t), &bytesRead, 20) == ESP_OK) {
         return bytesRead / sizeof(int16_t);
     }
 #else
@@ -81,9 +104,10 @@ size_t I2SAudioHAL::readMicPcm(int16_t* dst, size_t maxSamples) {
 
 size_t I2SAudioHAL::writeSpeakerPcm(const uint8_t* pcmBytes, size_t length) {
 #if VOXIOT_ENABLE_I2S_SPEAKER
-    if (!_speakerReady || !_speakerEnabled || !pcmBytes || length == 0) return 0;
+    if (!_speakerReady || !_speakerEnabled || !_txHandle || !pcmBytes || length == 0) return 0;
     size_t bytesWritten = 0;
-    if (i2s_write(I2S_NUM_1, pcmBytes, length, &bytesWritten, 20 / portTICK_PERIOD_MS) == ESP_OK) {
+    auto handle = static_cast<i2s_chan_handle_t>(_txHandle);
+    if (i2s_channel_write(handle, pcmBytes, length, &bytesWritten, 100) == ESP_OK) {
         return bytesWritten;
     }
 #else
@@ -95,8 +119,62 @@ size_t I2SAudioHAL::writeSpeakerPcm(const uint8_t* pcmBytes, size_t length) {
 
 void I2SAudioHAL::flushSpeaker() {
 #if VOXIOT_ENABLE_I2S_SPEAKER
-    if (_speakerReady) {
-        i2s_zero_dma_buffer(I2S_NUM_1);
+    if (!_speakerReady || !_txHandle) return;
+    int16_t zeros[VOXIOT_FRAME_SAMPLES];
+    std::memset(zeros, 0, sizeof(zeros));
+    auto handle = static_cast<i2s_chan_handle_t>(_txHandle);
+    size_t written = 0;
+    for (int i = 0; i < 4; ++i) {
+        i2s_channel_write(handle, zeros, sizeof(zeros), &written, 50);
     }
+#endif
+}
+
+void I2SAudioHAL::playTestChime() {
+#if VOXIOT_ENABLE_I2S_SPEAKER
+    if (!_speakerReady || !_speakerEnabled || !_txHandle) return;
+
+    struct Note {
+        float freqHz;
+        uint32_t durationMs;
+    };
+    static constexpr Note kNotes[] = {
+        {523.25f, 150},  // C5
+        {659.25f, 150},  // E5
+        {783.99f, 220},  // G5
+    };
+    static constexpr float kAmplitude = 9000.0f;  // ~27% full-scale: crisp & USB 5V brownout-safe
+
+    int16_t frame[VOXIOT_FRAME_SAMPLES];
+    auto handle = static_cast<i2s_chan_handle_t>(_txHandle);
+    size_t written = 0;
+
+    for (const auto& note : kNotes) {
+        const size_t totalSamples = (static_cast<size_t>(VOXIOT_SAMPLE_RATE) * note.durationMs) / 1000;
+        const size_t fadeSamples = (static_cast<size_t>(VOXIOT_SAMPLE_RATE) * 15) / 1000;
+        size_t generated = 0;
+
+        while (generated < totalSamples) {
+            const size_t chunk = (totalSamples - generated < VOXIOT_FRAME_SAMPLES)
+                                     ? (totalSamples - generated)
+                                     : VOXIOT_FRAME_SAMPLES;
+            for (size_t i = 0; i < chunk; ++i) {
+                const size_t idx = generated + i;
+                float env = 1.0f;
+                if (idx < fadeSamples) {
+                    env = static_cast<float>(idx) / static_cast<float>(fadeSamples);
+                } else if (idx + fadeSamples > totalSamples) {
+                    env = static_cast<float>(totalSamples - idx) / static_cast<float>(fadeSamples);
+                }
+                const float phase = kTwoPi * note.freqHz * (static_cast<float>(idx) / VOXIOT_SAMPLE_RATE);
+                frame[i] = static_cast<int16_t>(std::sin(phase) * kAmplitude * env);
+            }
+            i2s_channel_write(handle, frame, chunk * sizeof(int16_t), &written, 200);
+            generated += chunk;
+        }
+    }
+
+    // Drain DMA buffer cleanly with 80ms silence so speaker ends pop-free
+    flushSpeaker();
 #endif
 }
