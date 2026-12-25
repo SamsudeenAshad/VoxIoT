@@ -36,7 +36,7 @@ async def run_bridges(args: argparse.Namespace) -> None:
     vad_sens = int(os.getenv("VAD_SENSITIVITY", "2"))
     barge_in = os.getenv("BARGE_IN_ENABLED", "true").lower() == "true"
     serial_port = args.serial_port or os.getenv("ESP32_SERIAL_PORT", "AUTO")
-    baud = int(os.getenv("ESP32_SERIAL_BAUD", "115200"))
+    baud = int(os.getenv("ESP32_SERIAL_BAUD", "460800"))
 
     tasks: list[asyncio.Task[None]] = []
     if not args.no_audio:

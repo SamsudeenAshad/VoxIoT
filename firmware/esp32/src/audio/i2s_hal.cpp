@@ -13,6 +13,7 @@ constexpr float kTwoPi = 6.28318530717958647692f;
 }  // namespace
 
 bool I2SAudioHAL::begin() {
+    _volumePct = VOXIOT_SPEAKER_DEFAULT_VOL;
 #if VOXIOT_ENABLE_I2S_MIC
     i2s_chan_config_t rxChanCfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     rxChanCfg.dma_desc_num = 6;
@@ -102,14 +103,46 @@ size_t I2SAudioHAL::readMicPcm(int16_t* dst, size_t maxSamples) {
     return 0;
 }
 
+void I2SAudioHAL::setVolume(uint8_t percent) {
+    _volumePct = (percent > 100) ? 100 : percent;
+}
+
 size_t I2SAudioHAL::writeSpeakerPcm(const uint8_t* pcmBytes, size_t length) {
 #if VOXIOT_ENABLE_I2S_SPEAKER
-    if (!_speakerReady || !_speakerEnabled || !_txHandle || !pcmBytes || length == 0) return 0;
-    size_t bytesWritten = 0;
+    if (!_speakerReady || !_speakerEnabled || !_txHandle || !pcmBytes || length < 2) return 0;
+    const size_t alignedLen = length & ~static_cast<size_t>(1);
     auto handle = static_cast<i2s_chan_handle_t>(_txHandle);
-    if (i2s_channel_write(handle, pcmBytes, length, &bytesWritten, 100) == ESP_OK) {
-        return bytesWritten;
+
+    if (_volumePct >= 100) {
+        size_t bytesWritten = 0;
+        if (i2s_channel_write(handle, pcmBytes, alignedLen, &bytesWritten, 200) == ESP_OK) {
+            return bytesWritten;
+        }
+        return 0;
     }
+
+    int16_t scaled[VOXIOT_FRAME_SAMPLES];
+    const auto* src = reinterpret_cast<const int16_t*>(pcmBytes);
+    const size_t totalSamples = alignedLen / sizeof(int16_t);
+    size_t offset = 0;
+    size_t totalBytesWritten = 0;
+    const int32_t gain = static_cast<int32_t>(_volumePct);
+
+    while (offset < totalSamples) {
+        const size_t chunk = (totalSamples - offset < VOXIOT_FRAME_SAMPLES)
+                                 ? (totalSamples - offset)
+                                 : VOXIOT_FRAME_SAMPLES;
+        for (size_t i = 0; i < chunk; ++i) {
+            scaled[i] = static_cast<int16_t>((static_cast<int32_t>(src[offset + i]) * gain) / 100);
+        }
+        size_t written = 0;
+        if (i2s_channel_write(handle, scaled, chunk * sizeof(int16_t), &written, 200) != ESP_OK) {
+            break;
+        }
+        totalBytesWritten += written;
+        offset += chunk;
+    }
+    return totalBytesWritten;
 #else
     (void)pcmBytes;
     (void)length;

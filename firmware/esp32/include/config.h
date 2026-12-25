@@ -29,6 +29,16 @@
 #define VOXIOT_SAMPLE_RATE 16000
 #define VOXIOT_FRAME_SAMPLES 320  // 20 ms
 
+// USB Serial Link Baudrate (460800 baud supports real-time 16kHz 16-bit PCM + JSON telemetry)
+#ifndef VOXIOT_SERIAL_BAUD
+#define VOXIOT_SERIAL_BAUD 460800
+#endif
+
+// Default software volume percent (65% is loud & clear while staying USB 5V brownout-safe)
+#ifndef VOXIOT_SPEAKER_DEFAULT_VOL
+#define VOXIOT_SPEAKER_DEFAULT_VOL 65
+#endif
+
 // Planned INMP441 I2S Microphone Pinout
 #define VOXIOT_I2S_MIC_SCK 14
 #define VOXIOT_I2S_MIC_WS  15
