@@ -9,7 +9,7 @@ export type PipelineStage =
   | "speaking"
   | "error";
 
-export type AudioRouteMode = "laptop_bridge" | "esp32_i2s";
+export type AudioRouteMode = "laptop_bridge" | "hybrid_esp32_spk" | "esp32_i2s";
 
 export interface ModuleInfo {
   id: string;

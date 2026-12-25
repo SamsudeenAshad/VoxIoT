@@ -113,11 +113,12 @@ export function SidebarNav({
           </span>
           <span className="font-mono text-[10px] text-zinc-500 tabular">16 kHz</span>
         </div>
-        <div className="grid grid-cols-2 gap-1 rounded-md border border-chassis-700 bg-chassis-950 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-md border border-chassis-700 bg-chassis-950 p-1">
           <button
             type="button"
+            title="Laptop Mic + Laptop Speaker"
             onClick={() => void onSetAudioRoute("laptop_bridge")}
-            className={`flex items-center justify-center gap-1.5 rounded py-1.5 font-mono text-[11px] font-medium transition ${
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-mono text-[10px] font-medium transition ${
               audioRouteMode === "laptop_bridge"
                 ? "bg-signal text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-200"
@@ -128,8 +129,21 @@ export function SidebarNav({
           </button>
           <button
             type="button"
+            title="Laptop/Web Mic -> ESP32 MAX98357A Speaker"
+            onClick={() => void onSetAudioRoute("hybrid_esp32_spk")}
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-mono text-[10px] font-medium transition ${
+              audioRouteMode === "hybrid_esp32_spk"
+                ? "bg-signal text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Hybrid
+          </button>
+          <button
+            type="button"
+            title="ESP32 I2S Mic + ESP32 I2S Speaker"
             onClick={() => void onSetAudioRoute("esp32_i2s")}
-            className={`flex items-center justify-center gap-1.5 rounded py-1.5 font-mono text-[11px] font-medium transition ${
+            className={`flex items-center justify-center gap-1 rounded py-1.5 font-mono text-[10px] font-medium transition ${
               audioRouteMode === "esp32_i2s"
                 ? "bg-signal text-zinc-950"
                 : "text-zinc-400 hover:text-zinc-200"

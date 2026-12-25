@@ -136,9 +136,16 @@ export function DeviceTopology({
         <div className="divide-y divide-chassis-700 border-b border-chassis-700">
           {devices.map((dev) => {
             const selected = activeDevice?.id === dev.id;
-            const isActiveBus =
-              (audioRouteMode === "laptop_bridge" && dev.kind === "laptop_bridge") ||
-              (audioRouteMode === "esp32_i2s" && dev.kind === "esp32");
+            const busTag =
+              audioRouteMode === "laptop_bridge" && dev.kind === "laptop_bridge"
+                ? "BUS"
+                : audioRouteMode === "esp32_i2s" && dev.kind === "esp32"
+                  ? "BUS"
+                  : audioRouteMode === "hybrid_esp32_spk" && dev.kind === "laptop_bridge"
+                    ? "MIC IN"
+                    : audioRouteMode === "hybrid_esp32_spk" && dev.kind === "esp32"
+                      ? "SPK OUT"
+                      : null;
             return (
               <button
                 key={dev.id}
@@ -153,9 +160,9 @@ export function DeviceTopology({
                   <div>
                     <div className="flex items-center gap-2 text-xs font-medium text-zinc-100">
                       <span>{dev.name}</span>
-                      {isActiveBus && (
+                      {busTag && (
                         <span className="rounded bg-signal/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-signal">
-                          BUS
+                          {busTag}
                         </span>
                       )}
                     </div>
@@ -292,6 +299,17 @@ export function DeviceTopology({
                 }`}
               >
                 Host Mic / Speaker
+              </button>
+              <button
+                type="button"
+                onClick={() => void onSetAudioRoute("hybrid_esp32_spk")}
+                className={`rounded-sm px-3 py-1 font-mono text-[11px] font-medium ${
+                  audioRouteMode === "hybrid_esp32_spk"
+                    ? "bg-signal text-zinc-950"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                Hybrid (ESP32 Spk)
               </button>
               <button
                 type="button"
