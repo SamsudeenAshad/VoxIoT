@@ -111,6 +111,9 @@ static void handleIncomingEnvelope(const char* jsonText) {
         } else if (strcmp(cmd, "set_led") == 0) {
             bool on = payload["args"]["on"] | true;
             statusLed.setManual(on);
+        } else if (strcmp(cmd, "test_speaker") == 0) {
+            audioHal.playTestChime();
+            emitJsonFrame("device.heartbeat", false);
         } else if (strcmp(cmd, "reboot") == 0) {
             emitJsonFrame("device.heartbeat", false);
             delay(150);
@@ -179,6 +182,9 @@ void setup() {
     }
 
     emitJsonFrame("device.hello", true);
+    if (audioHal.isSpeakerAttached() && audioHal.isSpeakerEnabled()) {
+        audioHal.playTestChime();
+    }
     lastHeartbeatMs = millis();
 }
 
